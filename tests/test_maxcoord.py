@@ -13,6 +13,7 @@ from mjlab.utils.lab_api.math import (
 )
 
 from supermimic.representations import MaxCoordRepresentation
+from supermimic.tasks.env_cfgs import maxcoord_env_cfg
 from supermimic.utils.helpers import (
   quat_to_rot6d,
   rot6d_to_matrix,
@@ -583,17 +584,15 @@ class TestEndToEndRewardGradient:
 
     next_aux, next_rep = rep.apply_prediction(aux, rep_state, pred, dt=0.02)
     reward = tracking_reward(
+      maxcoord_env_cfg().rewards,
+      torch.tensor([[-1.0, 1.0]]).expand(29, 2),
+      0.02,
       next_aux,
-      *world_frame_bodies(next_aux, next_rep, B),
+      world_frame_bodies(next_aux, next_rep, B),
+      (torch.randn(4, B, 3), target_quat, torch.randn(4, B, 3), torch.randn(4, B, 3)),
       torch.zeros(4, 58),
       action,
       last_action,
-      torch.randn(4, B, 3),
-      target_quat,
-      torch.randn(4, B, 3),
-      torch.randn(4, B, 3),
-      torch.tensor([[-1.0, 1.0]]).expand(29, 2),
-      dt=0.02,
     )
     reward.sum().backward()
 
@@ -614,22 +613,17 @@ class TestEndToEndRewardGradient:
 
     next_aux, next_rep = rep.apply_prediction(aux, rep_state, pred, dt=0.02)
     next_full = rep.reconstruct_full_state(next_aux, next_rep).detach()
-    target_pos, target_quat, target_lin_vel, target_ang_vel = decompose_maxcoord_state(
-      next_full, B
-    )
 
     reward = tracking_reward(
+      maxcoord_env_cfg().rewards,
+      torch.tensor([[-1.0, 1.0]]).expand(29, 2),
+      0.02,
       next_aux,
-      *world_frame_bodies(next_aux, next_rep, B),
+      world_frame_bodies(next_aux, next_rep, B),
+      decompose_maxcoord_state(next_full, B),
       torch.zeros(4, 58),
       torch.zeros(4, 29),
       torch.zeros(4, 29),
-      target_pos,
-      target_quat,
-      target_lin_vel,
-      target_ang_vel,
-      torch.tensor([[-1.0, 1.0]]).expand(29, 2),
-      dt=0.02,
     )
     reward.sum().backward()
 

@@ -93,7 +93,6 @@ def make_mock_wm_representation(batch: int) -> MagicMock:
     torch.randn(batch, 87),  # wm_goal_obs
     torch.randn(batch, MOTION_GOAL_DIM),  # actor_goal_obs
   )
-  rep.compute_wm_reward_from_reference.side_effect = lambda *a, **kw: torch.zeros(batch)
   return rep
 
 

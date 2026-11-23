@@ -7,12 +7,14 @@ after ``reset()``.
 
 from __future__ import annotations
 
+import functools
 from typing import TYPE_CHECKING
 
 import torch
 from tensordict import TensorDict
 
 from supermimic.tasks.task_spec import TaskSpec, build_actor_obs_td
+from supermimic.utils.tracking_reward import tracking_reward
 
 if TYPE_CHECKING:
   from mjlab.rl import RslRlVecEnvWrapper
@@ -45,9 +47,15 @@ class WorldModelEnv:
     self.task_specs = task_specs
     self.history_length = history_length
 
+    unwrapped = env.unwrapped
+    manager = unwrapped.reward_manager
+    rewards = {name: manager.get_term_cfg(name) for name in manager.active_terms}
+    dt = unwrapped.step_dt if unwrapped.cfg.scale_rewards_by_dt else 1.0
+    limits = unwrapped.scene["robot"].data.soft_joint_pos_limits[0]
+    self._reward = functools.partial(tracking_reward, rewards, limits, dt)
     # Analytic per-step reward ceiling: positive tracking-reward weights, dt-scaled.
-    self.max_step_reward = env.unwrapped.step_dt * sum(
-      term.weight for term in env.cfg.rewards.values() if term.weight > 0.0
+    self.max_step_reward = dt * sum(
+      term.weight for term in rewards.values() if term.weight > 0.0
     )
 
     # Reference-motion buffers.
@@ -91,13 +99,13 @@ class WorldModelEnv:
     )
     self.joint_state = self.representation.joint_state(self.rep_state)
     term_prob = self._compute_term_prob(self.aux_state, *self._ref_body_state[:2])
-    rewards = self.representation.compute_wm_reward_from_reference(
-      self.rep_state,
+    rewards = self._reward(
       self.aux_state,
+      self.representation.world_frame_bodies(self.aux_state, self.rep_state),
+      self._ref_body_state,
       self.joint_state,
       actions,
       self.last_actions,
-      *self._ref_body_state,
     )
     self.last_actions = actions
 

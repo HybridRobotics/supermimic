@@ -46,12 +46,7 @@ class G1:
     self.q_adr = [int(self.model.jnt_qposadr[j]) for j in joints]
     self.dof_adr = [int(self.model.jnt_dofadr[j]) for j in joints]
     self.lo, self.hi = self.model.jnt_range[joints].T
-    self.cfg = maxcoord_env_cfg()
-    factor = self.cfg.scene.entities["robot"].articulation.soft_joint_pos_limit_factor
-    mid, half = (self.lo + self.hi) / 2, (self.hi - self.lo) / 2
-    soft = np.stack([mid - factor * half, mid + factor * half], -1)
-    self.soft_limits = torch.tensor(soft, dtype=torch.float32)
-    body_names = self.cfg.commands["motion"].body_names
+    body_names = maxcoord_env_cfg().commands["motion"].body_names
     self.body_ids = [self.model.body(n).id for n in body_names]
     self.num_bodies, self.num_joints = len(self.body_ids), len(joints)
 
@@ -113,9 +108,8 @@ def _bound(
     body_ids=torch.arange(g1.model.nbody), joint_q_adr=torch.tensor(g1.q_adr)
   )
   motion = SimpleNamespace(body_indexes=torch.tensor(g1.body_ids))
-  data = SimpleNamespace(soft_joint_pos_limits=g1.soft_limits[None])
   env = SimpleNamespace(
-    scene={"robot": SimpleNamespace(indexing=indexing, data=data)},
+    scene={"robot": SimpleNamespace(indexing=indexing)},
     sim=SimpleNamespace(mj_model=g1.model),
     command_manager=SimpleNamespace(get_term=lambda _: motion),
   )

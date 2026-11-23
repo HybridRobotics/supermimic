@@ -50,7 +50,6 @@ from supermimic.utils.maxcoord_helpers import (
   reconstruct_full_from_aux_and_rep,
   world_frame_bodies,
 )
-from supermimic.utils.tracking_reward import tracking_reward
 
 
 def create_representation(
@@ -62,7 +61,7 @@ def create_representation(
   default_joint_pos: torch.Tensor,
   actor_obs_mode: str,
 ) -> StateRepresentation:
-  """Create a state representation wired up for training and reward compute."""
+  """Create a state representation wired up for training."""
   if name == "gencoord":
     num_joints = infer_num_joints_from_state_dim(full_state_dim)
     rep: StateRepresentation = GenCoordRepresentation(num_joints, default_joint_pos)
@@ -240,8 +239,7 @@ _compiled_assemble_goal = torch.compile(_assemble_goal)
 class StateRepresentation(nn.Module, ABC):
   """Abstract base class for state representations.
 
-  Owns the state-semantics methods (``represent``, ``apply_prediction``,
-  etc.) and the world-model reward.
+  Owns the state-semantics methods (``represent``, ``apply_prediction``, etc.).
 
   Subclasses must set these instance attributes in ``__init__``:
     full_state_dim, rep_state_dim, prediction_dim
@@ -299,9 +297,10 @@ class StateRepresentation(nn.Module, ABC):
     """Reconstruct full state from aux_state + rep_state (on-demand, for viz)."""
     ...
 
+  @abstractmethod
   def bind(self, env: ManagerBasedRlEnv, sim_context: SimContext) -> None:
-    """Resolve env-dependent state needed by the reward and the proprio sensor."""
-    self._soft_joint_pos_limits = env.scene["robot"].data.soft_joint_pos_limits[0]
+    """Resolve the env lookups the representation reads."""
+    ...
 
   @abstractmethod
   def joint_state(self, rep_state: torch.Tensor) -> torch.Tensor:
@@ -407,38 +406,6 @@ class StateRepresentation(nn.Module, ABC):
     """World-frame ``(pos, rot_mat, lin_vel, ang_vel)`` of the tracked bodies."""
     ...
 
-  def compute_wm_reward_from_reference(
-    self,
-    next_rep_state: torch.Tensor,
-    next_aux_state: torch.Tensor,
-    next_joint_state: torch.Tensor,
-    action: torch.Tensor,
-    last_action: torch.Tensor,
-    target_body_pos_w: torch.Tensor,
-    target_body_quat_w: torch.Tensor,
-    target_body_lin_vel_w: torch.Tensor,
-    target_body_ang_vel_w: torch.Tensor,
-  ) -> torch.Tensor:
-    """Per-env scalar reward used for WM-env rollouts.
-
-    ``action``/``last_action`` are raw policy outputs (pre-scale/offset), as the
-    replay buffer stores them; :class:`supermimic.models.Dynamics` is the sole
-    place the raw→proc transform is applied.
-    """
-    return tracking_reward(
-      next_aux_state,
-      *self.world_frame_bodies(next_aux_state, next_rep_state),
-      next_joint_state,
-      action,
-      last_action,
-      target_body_pos_w,
-      target_body_quat_w,
-      target_body_lin_vel_w,
-      target_body_ang_vel_w,
-      self._soft_joint_pos_limits,
-      self.dt,
-    )
-
   @abstractmethod
   def loss_blocks(
     self, rep_state: torch.Tensor, aux_state: torch.Tensor
@@ -475,7 +442,6 @@ class GenCoordRepresentation(StateRepresentation):
     self.fk: ForwardKinematics  # set by bind
 
   def bind(self, env: ManagerBasedRlEnv, sim_context: SimContext) -> None:
-    super().bind(env, sim_context)
     self.fk = env.command_manager.get_term("motion").motion.fk
 
   def represent(self, full_state: torch.Tensor) -> torch.Tensor:
@@ -624,7 +590,6 @@ class MaxCoordRepresentation(StateRepresentation):
     self._encoder_bias: tuple[slice, SimContext] | None = None
 
   def bind(self, env: ManagerBasedRlEnv, sim_context: SimContext) -> None:
-    super().bind(env, sim_context)
     robot = env.scene["robot"]
     motion = env.command_manager.get_term("motion")
     self.analytic_ik = AnalyticIK(

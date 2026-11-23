@@ -35,7 +35,7 @@ def _make_env(history_length: int = 1) -> WorldModelEnv:
     goal_dim=VELOCITY_GOAL_DIM,
     extract_training_goal=lambda m, mt, aux: velocity_goal,
   )
-  return WorldModelEnv(
+  wm = WorldModelEnv(
     dynamics=make_mock_dynamics(),
     representation=make_mock_wm_representation(BATCH),
     env=make_mock_command_env(),
@@ -43,6 +43,8 @@ def _make_env(history_length: int = 1) -> WorldModelEnv:
     history_length=history_length,
     termination_softness=SOFTNESS,
   )
+  wm._reward = lambda *args: torch.zeros(BATCH)
+  return wm
 
 
 class TestWorldModelEnv:
@@ -120,7 +122,7 @@ class TestHistoryRing:
 
 
 class TestRepresentationApiContract:
-  """Pin the real representation's goal/reward API that the env and motion
+  """Pin the real representation's goal API that the env and motion
   TaskSpec call, against a non-mocked representation.
   """
 

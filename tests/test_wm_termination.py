@@ -31,7 +31,7 @@ REF_TILT = 0.4
 
 
 def _make_env(softness: float = SOFTNESS) -> WorldModelEnv:
-  return WorldModelEnv(
+  wm = WorldModelEnv(
     dynamics=make_mock_dynamics(),
     representation=make_mock_wm_representation(BATCH),
     env=make_mock_command_env(),
@@ -39,6 +39,8 @@ def _make_env(softness: float = SOFTNESS) -> WorldModelEnv:
     history_length=1,
     termination_softness=softness,
   )
+  wm._reward = lambda *args: torch.zeros(BATCH)
+  return wm
 
 
 def _reference(env: WorldModelEnv) -> tuple[torch.Tensor, torch.Tensor]:
