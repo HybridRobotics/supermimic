@@ -23,7 +23,7 @@ from supermimic.sim_context import (
 from supermimic.tasks.env_cfgs import maxcoord_env_cfg
 from supermimic.utils.analytic_ik import AnalyticIK
 from supermimic.utils.helpers import rot6d_to_matrix
-from tests.conftest import identity_aux, make_mock_sim_context
+from tests.conftest import make_mock_sim_context
 
 WRIST_PITCH = ("left_wrist_pitch_joint", "right_wrist_pitch_joint")
 WRIST_OUTER = (
@@ -199,8 +199,7 @@ def test_outer_wrist_rates_saturate_at_the_gimbal(g1: G1) -> None:
 
 def test_sensor_carries_the_encoder_bias(g1: G1) -> None:
   """The env's context lays out foot friction and CoM offset ahead of the
-  encoder bias; the sensor's joint_pos block reads relative to the default
-  pose, and the bias reaches that block and nothing else."""
+  encoder bias; the bias reaches the sensor's joint_pos block and nothing else."""
   n, j = 8, g1.num_joints
   specs = [FootFrictionSpec(), CoMOffsetSpec(), EncoderBiasSpec()]
   specs[2].dim = j
@@ -210,16 +209,13 @@ def test_sensor_carries_the_encoder_bias(g1: G1) -> None:
 
   q, qd = g1.sample(n, seed=4)
   default = torch.linspace(-0.3, 0.3, j)
-  rep_state, aux = _rep_state(*g1.fk(q, qd)), identity_aux(n)
+  rep_state, action = _rep_state(*g1.fk(q, qd)), torch.randn(n, j)
   biased_rep = _bound(g1, ctx, default)
   plain_rep = _bound(g1, make_mock_sim_context(), default)
   joint_state = plain_rep.joint_state(rep_state)
-  biased = biased_rep.compute_wm_obs(rep_state, aux, joint_state, encoded)
-  plain = plain_rep.compute_wm_obs(rep_state, aux, joint_state, encoded[:, :1])
+  biased = biased_rep.compute_wm_obs(rep_state, joint_state, action, encoded)
+  plain = plain_rep.compute_wm_obs(rep_state, joint_state, action, encoded[:, :1])
   joint_pos = slice(6, 6 + j)  # after projected_gravity(3) and base_ang_vel(3)
-  assert torch.allclose(
-    plain[:, joint_pos], torch.from_numpy(q).float() - default, atol=1e-5
-  )
   delta = biased - plain
   assert torch.allclose(delta[:, joint_pos], bias, atol=1e-6)
   delta[:, joint_pos] = 0.0
@@ -238,7 +234,7 @@ def test_joint_state_is_what_the_sensor_reports(g1: G1) -> None:
   joint_state = rep.joint_state(rep_state)
   assert torch.allclose(joint_state[:, :j], torch.from_numpy(q).float(), atol=1e-5)
   assert torch.allclose(joint_state[:, j:], torch.from_numpy(qd).float(), atol=1e-4)
-  sim_ctx = torch.zeros(n, 1)
-  obs = rep.compute_wm_obs(rep_state, identity_aux(n), joint_state, sim_ctx)
+  sim_ctx, action = torch.zeros(n, 1), torch.randn(n, j)
+  obs = rep.compute_wm_obs(rep_state, joint_state, action, sim_ctx)
   assert torch.equal(obs[:, 6 : 6 + j], joint_state[:, :j] - default)
-  assert torch.equal(obs[:, 6 + j :], joint_state[:, j:])
+  assert torch.equal(obs[:, 6 + j :], torch.cat([joint_state[:, j:], action], -1))

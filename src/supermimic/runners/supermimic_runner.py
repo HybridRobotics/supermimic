@@ -177,7 +177,7 @@ def build_actor(
   """Actor sized by ``cfg``; the resolved task specs live on ``actor.task_specs``."""
   representation = wm.representation
   obs_dim = (
-    representation.rep_state_dim
+    representation.rep_state_dim + wm.num_actions
     if cfg.actor_obs == "rep_state"
     else representation.proprio_obs_dim(wm.num_actions)
   )
@@ -476,15 +476,9 @@ class SuperMimicRunner:
     aux_state: torch.Tensor,
     sim_actor_obs: torch.Tensor,
     motion_times: torch.Tensor,
-    sim_ctx: torch.Tensor,
   ) -> TensorDict:
-    proprio = self.cfg.actor_obs == "proprio"
     sensor = self._representation.compute_actor_sensor(
-      rep_state,
-      sim_ctx,
-      aux_state=aux_state,
-      sim_actor_obs=sim_actor_obs if proprio else None,
-      noisy=proprio,
+      rep_state, sim_actor_obs, noisy=True
     )
     goals = {
       ts.name: ts.extract_training_goal(self.motion, motion_times, aux_state)
@@ -529,7 +523,7 @@ class SuperMimicRunner:
       aux_state = self._representation.extract_aux_state(curr_states)
       sim_ctx = self._sim_context.read(self.env.unwrapped)
       actor_td = self._build_sim_obs_td(
-        rep_state, aux_state, sim_actor_obs, motion_times, sim_ctx
+        rep_state, aux_state, sim_actor_obs, motion_times
       )
 
       actions = self.policy_learner.actor(actor_td)

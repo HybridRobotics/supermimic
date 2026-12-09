@@ -108,8 +108,8 @@ class TestHistoryRing:
     env = _make_env(history_length=self.H)
     env.reset(sample_start(make_mock_buffer(), self.H, BATCH))
     D = env._latest_sensor.shape[-1]
-    env.representation.compute_actor_sensor.side_effect = lambda rs, ctx, **kw: (
-      kw["last_action"].sum(-1, keepdim=True).expand(-1, D) * 2.0
+    env.representation.synth_actor_sensor.side_effect = lambda rs, js, a, ctx, noisy: (
+      a.sum(-1, keepdim=True).expand(-1, D) * 2.0
     )
 
     a1 = torch.randn(BATCH, ACTION_DIM, requires_grad=True)

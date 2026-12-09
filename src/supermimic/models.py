@@ -113,9 +113,9 @@ class MultiEncoderAE(nn.Module):
 
   Obs TensorDict layout:
     ``obs_td["history"]``            — last ``history_length`` obs frames
-                                       (sensor or rep_state), (B, H, obs_dim),
-                                       newest last; flattened into the
-                                       decoder input
+                                       (sensor, or rep_state and last action),
+                                       (B, H, obs_dim), newest last; flattened
+                                       into the decoder input
     ``obs_td[f"goal_{task.name}"]``  — full-batch goal per task; only the
                                        task's slot range is read
   """

@@ -86,7 +86,7 @@ def make_mock_wm_representation(batch: int) -> MagicMock:
   rep.extract_aux_state.side_effect = lambda x: torch.randn(
     *x.shape[:-1], 7, device=x.device
   )
-  rep.compute_actor_sensor.side_effect = lambda rs, *a, **kw: rs
+  rep.synth_actor_sensor.side_effect = lambda rs, *a, **kw: rs
   rep.joint_state.side_effect = lambda rs: rs[..., :58]
   rep.add_proprio_noise.side_effect = lambda obs: obs
   rep.compute_wm_goal.side_effect = lambda *a, **kw: (

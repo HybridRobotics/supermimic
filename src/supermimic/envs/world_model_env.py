@@ -121,13 +121,8 @@ class WorldModelEnv:
 
   def _synth_sensor(self) -> torch.Tensor:
     """Synthesize the actor's sensor from the current WM state."""
-    return self.representation.compute_actor_sensor(
-      self.rep_state,
-      self.sim_ctx,
-      aux_state=self.aux_state,
-      joint_state=self.joint_state,
-      last_action=self.last_actions,
-      noisy=True,
+    return self.representation.synth_actor_sensor(
+      self.rep_state, self.joint_state, self.last_actions, self.sim_ctx, noisy=True
     )
 
   def get_observations(self) -> TensorDict:
