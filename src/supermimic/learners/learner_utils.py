@@ -1,3 +1,4 @@
+# Modified by Hongyi Hao, 2026: opt-in float32 Muon Newton-Schulz (Fp32NsMuon); sync after an eager update on MPS so step timings are honest.
 """Shared learner utilities."""
 
 from __future__ import annotations
@@ -8,6 +9,70 @@ from collections.abc import Callable, Iterable, Sequence
 import torch
 import torch.nn as nn
 from tensordict import TensorDict
+from torch.optim._muon import _adjust_lr
+
+
+def newton_schulz(
+  grad: torch.Tensor,
+  ns_coefficients: tuple[float, float, float],
+  ns_steps: int,
+  eps: float,
+  dtype: torch.dtype = torch.float32,
+) -> torch.Tensor:
+  """``torch.optim._muon._zeropower_via_newtonschulz`` with the iteration run in
+  ``dtype`` (torch hard-codes bfloat16). With ``dtype=torch.bfloat16`` it is
+  op-for-op the torch function."""
+  a, b, c = ns_coefficients
+  ortho = grad.to(dtype=dtype, copy=True)
+  if grad.size(0) > grad.size(1):
+    ortho = ortho.T
+  ortho.div_(ortho.norm().clamp(min=eps))
+  for _ in range(ns_steps):
+    gram = ortho @ ortho.T
+    gram_update = torch.addmm(gram, gram, gram, beta=b, alpha=c)
+    ortho = torch.addmm(ortho, gram_update, ortho, beta=a)
+  if grad.size(0) > grad.size(1):
+    ortho = ortho.T
+  return ortho
+
+
+class Fp32NsMuon(torch.optim.Muon):
+  """``torch.optim.Muon`` with its Newton-Schulz step in ``ns_dtype`` (float32 by
+  default). The rest of the update (Nesterov momentum, decoupled weight decay,
+  ``adjust_lr_fn``) mirrors torch's ``_single_tensor_muon``; with
+  ``ns_dtype=torch.bfloat16`` the update is identical to ``torch.optim.Muon``."""
+
+  def __init__(self, params, *args, ns_dtype: torch.dtype = torch.float32, **kwargs):
+    super().__init__(params, *args, **kwargs)
+    self.ns_dtype = ns_dtype
+
+  @torch.no_grad()
+  def step(self, closure=None):
+    loss = None
+    if closure is not None:
+      with torch.enable_grad():
+        loss = closure()
+    for group in self.param_groups:
+      params: list[torch.Tensor] = []
+      grads: list[torch.Tensor] = []
+      bufs: list[torch.Tensor] = []
+      self._init_group(group, params, grads, bufs)
+      lr = float(group["lr"])
+      momentum = group["momentum"]
+      for param, grad, buf in zip(params, grads, bufs, strict=True):
+        buf.lerp_(grad, 1 - momentum)
+        update = grad.lerp(buf, momentum) if group["nesterov"] else buf
+        update = newton_schulz(
+          update,
+          group["ns_coefficients"],
+          group["ns_steps"],
+          group["eps"],
+          self.ns_dtype,
+        )
+        adjusted_lr = _adjust_lr(lr, group["adjust_lr_fn"], param.shape)
+        param.mul_(1 - lr * group["weight_decay"])
+        param.add_(update, alpha=-adjusted_lr)
+    return loss
 
 
 def build_optimizers(
@@ -15,10 +80,12 @@ def build_optimizers(
   lr: float,
   betas: tuple[float, float] = (0.9, 0.999),
   device: str = "cpu",
+  muon_ns_fp32: bool = False,
 ) -> list[torch.optim.Optimizer]:
   """Muon on the Linear weights between the first and the last Linear of each
   ``nn.Sequential`` in ``modules``, fused capturable Adam on the rest, both at
-  ``lr``. Muon's ``lr`` is a float, fixed once an update is captured."""
+  ``lr``. Muon's ``lr`` is a float, fixed once an update is captured.
+  ``muon_ns_fp32`` swaps in :class:`Fp32NsMuon` (opt-in; default is torch's)."""
   hidden = [
     linear.weight
     for module in modules
@@ -33,7 +100,8 @@ def build_optimizers(
   )
   if not hidden:
     return [adam]
-  return [adam, torch.optim.Muon(hidden, lr=lr, adjust_lr_fn="match_rms_adamw")]
+  muon_cls = Fp32NsMuon if muon_ns_fp32 else torch.optim.Muon
+  return [adam, muon_cls(hidden, lr=lr, adjust_lr_fn="match_rms_adamw")]
 
 
 def _optimize_step(
@@ -110,7 +178,12 @@ class CapturedUpdate:
   def __call__(self, inputs: TensorDict) -> dict[str, torch.Tensor]:
     state = self._state()
     if not state[0].is_cuda:
-      return self._fn(inputs)
+      outputs = self._fn(inputs)
+      if state[0].device.type == "mps":
+        # Like the CUDA replay below: finish the update before returning, so the
+        # caller's timers (and the next phase) do not absorb queued GPU work.
+        torch.mps.synchronize()
+      return outputs
     with torch.cuda.device(state[0].device):
       stream, pool = _capture_stream_and_pool(state[0].device)
       if self._inputs is None:

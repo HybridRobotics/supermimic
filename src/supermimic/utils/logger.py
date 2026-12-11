@@ -1,8 +1,11 @@
+# Modified by Hongyi Hao, 2026: each logged row is also appended to a local JSONL file.
 from __future__ import annotations
 
+import json
 import statistics
 import time
 from collections import deque
+from pathlib import Path
 
 import torch
 import wandb
@@ -23,6 +26,7 @@ class Logger:
     self.num_envs = num_envs
     self.max_episode_length = max_episode_length
     self.device = device
+    self.metrics_path: Path | None = None
 
     self.tot_timesteps = 0
     self.tot_time = 0.0
@@ -178,6 +182,10 @@ class Logger:
       row["Train/mean_episode_length"] = statistics.mean(self.lenbuffer)
     row |= {k if "/" in k else f"Episode/{k}": v for k, v in extras.items()}
     wandb.log(row, step=it)
+    if self.metrics_path is not None:
+      record = {"it": it, "sim_steps": self.tot_timesteps, "seconds": self.tot_time}
+      with self.metrics_path.open("a") as f:
+        f.write(json.dumps(record | row) + "\n")
     print(
       self._build_console_log(
         it,

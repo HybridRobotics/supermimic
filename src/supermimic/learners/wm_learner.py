@@ -1,3 +1,4 @@
+# Modified by Hongyi Hao, 2026: opt-in fp32 Muon Newton-Schulz passed through to build_optimizers; no torch.compile on MPS.
 """World model learner (supervised training)."""
 
 from __future__ import annotations
@@ -52,6 +53,7 @@ class WorldModelLearner:
     representation: StateRepresentation,
     cfg: WorldModelLearnerCfg,
     device: str = "cpu",
+    muon_ns_fp32: bool = False,
   ) -> None:
     self.dynamics = dynamics
     self.representation = representation
@@ -59,7 +61,9 @@ class WorldModelLearner:
     self.device = device
 
     self._all_params = list(dynamics.parameters())
-    self.optimizers = build_optimizers([dynamics], self.cfg.lr, device=self.device)
+    self.optimizers = build_optimizers(
+      [dynamics], self.cfg.lr, device=self.device, muon_ns_fp32=muon_ns_fp32
+    )
 
     # Bryson's rule: each named channel group is weighted 1 / nominal_error^2.
     self.loss_group_weights = {
@@ -67,9 +71,14 @@ class WorldModelLearner:
       for name, attr in representation.LOSS_WEIGHT_CONFIG.items()
     }
 
-    self._compiled_rollout = torch.compile(self._rollout)
-    self._compiled_compute_losses = torch.compile(self._compute_losses)
-    self._compiled_represent = torch.compile(self.representation.represent)
+    # On MPS, Inductor can emit Metal kernels with more buffer arguments than
+    # Metal allows (seen on the MaxCoord rollout's backward), so run eagerly there.
+    compile_fn = (
+      torch.compile if torch.device(device).type != "mps" else (lambda fn: fn)
+    )
+    self._compiled_rollout = compile_fn(self._rollout)
+    self._compiled_compute_losses = compile_fn(self._compute_losses)
+    self._compiled_represent = compile_fn(self.representation.represent)
     self._captured_update = CapturedUpdate(
       self._update_from,
       lambda: graph_state([dynamics, representation], self.optimizers),

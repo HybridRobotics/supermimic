@@ -1,3 +1,4 @@
+# Modified by Hongyi Hao, 2026: read() returns on the module's device, so it can live with the learners when the sim is elsewhere.
 """Per-env sim-context conditioning for the world model."""
 
 from __future__ import annotations
@@ -187,8 +188,10 @@ class SimContext(nn.Module):
     return sum(spec.dim for spec in self.specs)
 
   def read(self, env: ManagerBasedRlEnv) -> torch.Tensor:
-    """Normalized per-env context ``(num_envs, output_dim)``, in spec order."""
-    return (torch.cat([s.read(env) for s in self.specs], -1) - self.mean) / self.scale
+    """Normalized per-env context ``(num_envs, output_dim)``, in spec order, on
+    this module's device (``.to`` is a no-op when that is the sim's device)."""
+    raw = torch.cat([s.read(env) for s in self.specs], -1).to(self.mean.device)
+    return (raw - self.mean) / self.scale
 
   def find(self, name: str) -> slice | None:
     """The columns spec ``name`` occupies in a normalized context."""

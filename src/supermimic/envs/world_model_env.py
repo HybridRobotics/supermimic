@@ -1,3 +1,4 @@
+# Modified by Hongyi Hao, 2026: optional `device` puts the reference motion on the learner device (split sim/learner devices).
 """Differentiable world model environment for motion tracking.
 
 Replaces the physics simulator with a learned ``Dynamics`` + ``StateRepresentation``
@@ -12,6 +13,7 @@ from typing import TYPE_CHECKING
 import torch
 from tensordict import TensorDict
 
+from supermimic.device_bridge import on_device
 from supermimic.tasks.task_spec import TaskSpec, build_actor_obs_td
 
 if TYPE_CHECKING:
@@ -38,7 +40,10 @@ class WorldModelEnv:
     task_specs: list[TaskSpec],
     history_length: int,
     termination_softness: float,
+    device: torch.device | str | None = None,
   ) -> None:
+    """``device`` is where the learners run; ``None`` keeps the reference motion
+    on the sim's device (the single-device case)."""
     assert task_specs[0].name == "motion", "task_specs[0] must be the motion task"
     self.dynamics = dynamics
     self.representation = representation
@@ -52,7 +57,9 @@ class WorldModelEnv:
 
     # Reference-motion buffers.
     motion_cmd = env.unwrapped.command_manager.get_term("motion")
-    self.motion = motion_cmd.motion
+    self.motion = (
+      motion_cmd.motion if device is None else on_device(motion_cmd.motion, device)
+    )
     self._anchor_index = motion_cmd.motion_anchor_body_index
 
     if termination_softness <= 0.0:

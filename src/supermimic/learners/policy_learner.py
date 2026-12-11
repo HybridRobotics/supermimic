@@ -1,3 +1,4 @@
+# Modified by Hongyi Hao, 2026: opt-in fp32 Muon Newton-Schulz passed through to build_optimizers.
 """Policy learners using a differentiable world model."""
 
 from __future__ import annotations
@@ -67,13 +68,18 @@ class BpttPolicyLearner:
     wm_env: WorldModelEnv,
     cfg: BpttPolicyLearnerCfg,
     device: str = "cpu",
+    muon_ns_fp32: bool = False,
   ):
     self.actor = policy
     self.wm_env = wm_env
     self.cfg = cfg
     self.actor_params = list(self.actor.parameters())
     self.actor_optimizers = build_optimizers(
-      [self.actor], self.cfg.lr, betas=(0.9, self.cfg.beta2), device=device
+      [self.actor],
+      self.cfg.lr,
+      betas=(0.9, self.cfg.beta2),
+      device=device,
+      muon_ns_fp32=muon_ns_fp32,
     )
     self._rollout_actor = (
       torch.compile(self.actor) if torch.device(device).type == "cuda" else self.actor
@@ -156,10 +162,13 @@ class ActorCriticPolicyLearner(BpttPolicyLearner):
     wm_env: WorldModelEnv,
     cfg: ActorCriticPolicyLearnerCfg,
     device: str = "cpu",
+    muon_ns_fp32: bool = False,
   ):
-    super().__init__(policy, wm_env, cfg, device)
+    super().__init__(policy, wm_env, cfg, device, muon_ns_fp32)
     self.critic = critic
-    self.critic_optimizers = build_optimizers([critic], self.cfg.lr, device=device)
+    self.critic_optimizers = build_optimizers(
+      [critic], self.cfg.lr, device=device, muon_ns_fp32=muon_ns_fp32
+    )
     self._v_max = self.wm_env.max_step_reward / (1 - self.cfg.gamma)
 
   def _bootstrap(

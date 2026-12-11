@@ -1,3 +1,4 @@
+# Modified by Hongyi Hao, 2026: an offline run skips the online pruning of old checkpoints.
 """W&B model-artifact helpers: digest-cached download and versioned logging."""
 
 from __future__ import annotations
@@ -76,6 +77,10 @@ def log_model_artifact(
     for path in files:
       artifact.add_file(path)
     wandb.run.log_artifact(artifact)
+    if wandb.run.offline:
+      # Nothing to prune, and wandb.Api() would ask for a login on a terminal and
+      # block training at the next checkpoint.
+      return
     collection = f"{wandb.run.entity}/{wandb.run.project}/model-{wandb.run.id}"
     versions = sorted(wandb.Api().artifacts("model", collection), key=_version_index)
     for stale in versions[:-keep_last]:

@@ -1,0 +1,137 @@
+{"kind": "collect", "n": 0, "seconds": 1.7605252920002386}
+{"kind": "collect", "n": 1, "seconds": 0.09928033400137792}
+{"kind": "collect", "n": 2, "seconds": 0.014419208999242983}
+{"kind": "collect", "n": 3, "seconds": 0.014881334000165225}
+{"kind": "collect", "n": 4, "seconds": 0.015399500000057742}
+{"kind": "collect", "n": 5, "seconds": 0.01529350000055274}
+{"kind": "collect", "n": 6, "seconds": 0.015788916000019526}
+{"kind": "collect", "n": 7, "seconds": 0.015813250000064727}
+{"kind": "wm", "n": 0, "seconds": 0.6578119999994669, "Loss/state": 10.411088943481445, "Loss/root_pos": 0.00772880669683218, "Loss/root_ori": 0.004601052962243557, "Loss/joint_pos": 0.1177515834569931, "Loss/joint_vel": 17.648258209228516}
+{"kind": "policy", "n": 0, "seconds": 0.753222374998586, "Policy/reward": 0.11901979148387909, "Policy/grad_norm": 3.3839223384857178, "Policy/value_function": 0.028535854071378708, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 8, "seconds": 0.01681237499906274}
+{"kind": "wm", "n": 1, "seconds": 0.03441291600029217, "Loss/state": 10.760294914245605, "Loss/root_pos": 0.009250309318304062, "Loss/root_ori": 0.006322930101305246, "Loss/joint_pos": 0.09722582995891571, "Loss/joint_vel": 17.50606918334961}
+{"kind": "policy", "n": 1, "seconds": 0.4464510830002837, "Policy/reward": 0.08042079210281372, "Policy/grad_norm": 2.912799596786499, "Policy/value_function": 0.015956051647663116, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 9, "seconds": 0.016087583000626182}
+{"kind": "wm", "n": 2, "seconds": 0.03414399999928719, "Loss/state": 9.347476959228516, "Loss/root_pos": 0.0071982936933636665, "Loss/root_ori": 0.005999251268804073, "Loss/joint_pos": 0.0876963660120964, "Loss/joint_vel": 16.683799743652344}
+{"kind": "policy", "n": 2, "seconds": 0.44459829200059175, "Policy/reward": -0.1814655065536499, "Policy/grad_norm": 8.113297462463379, "Policy/value_function": 0.025375846773386, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 10, "seconds": 0.016149584000231698}
+{"kind": "wm", "n": 3, "seconds": 0.0347004579998611, "Loss/state": 7.892240524291992, "Loss/root_pos": 0.005096957087516785, "Loss/root_ori": 0.005370354279875755, "Loss/joint_pos": 0.08026781678199768, "Loss/joint_vel": 15.618463516235352}
+{"kind": "policy", "n": 3, "seconds": 0.44581895800001803, "Policy/reward": -0.3370572328567505, "Policy/grad_norm": 4.595016956329346, "Policy/value_function": 0.028231853619217873, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 11, "seconds": 0.01627550000011979}
+{"kind": "wm", "n": 4, "seconds": 0.03532200000154262, "Loss/state": 6.790107727050781, "Loss/root_pos": 0.0035926850978285074, "Loss/root_ori": 0.004694242961704731, "Loss/joint_pos": 0.07511641085147858, "Loss/joint_vel": 14.982826232910156}
+{"kind": "policy", "n": 4, "seconds": 0.4487462500001129, "Policy/reward": -0.417533814907074, "Policy/grad_norm": 2.638981342315674, "Policy/value_function": 0.032870762050151825, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 12, "seconds": 0.01742391599873372}
+{"kind": "wm", "n": 5, "seconds": 0.03481554099926143, "Loss/state": 5.947338104248047, "Loss/root_pos": 0.002749337349087, "Loss/root_ori": 0.004484427627176046, "Loss/joint_pos": 0.06678369641304016, "Loss/joint_vel": 13.348260879516602}
+{"kind": "policy", "n": 5, "seconds": 0.4447882499989646, "Policy/reward": -0.3549814522266388, "Policy/grad_norm": 5.361142635345459, "Policy/value_function": 0.03318950533866882, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 13, "seconds": 0.015376665998701355}
+{"kind": "wm", "n": 6, "seconds": 0.03444258299896319, "Loss/state": 5.664071083068848, "Loss/root_pos": 0.0025140000507235527, "Loss/root_ori": 0.004521353170275688, "Loss/joint_pos": 0.06302206218242645, "Loss/joint_vel": 12.433479309082031}
+{"kind": "policy", "n": 6, "seconds": 0.4438070840005821, "Policy/reward": -0.5516442060470581, "Policy/grad_norm": 4.203545570373535, "Policy/value_function": 0.02215840481221676, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 14, "seconds": 0.016357667000193032}
+{"kind": "wm", "n": 7, "seconds": 0.035066999998889514, "Loss/state": 5.11260986328125, "Loss/root_pos": 0.0021527796052396297, "Loss/root_ori": 0.004400263540446758, "Loss/joint_pos": 0.055635735392570496, "Loss/joint_vel": 11.202454566955566}
+{"kind": "policy", "n": 7, "seconds": 0.4436630840009457, "Policy/reward": -0.43856245279312134, "Policy/grad_norm": 4.200621604919434, "Policy/value_function": 0.015235969796776772, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 15, "seconds": 0.016537583000172162}
+{"kind": "wm", "n": 8, "seconds": 0.03382366700134298, "Loss/state": 4.579462051391602, "Loss/root_pos": 0.0018543050391599536, "Loss/root_ori": 0.004006176721304655, "Loss/joint_pos": 0.05007912591099739, "Loss/joint_vel": 10.051618576049805}
+{"kind": "policy", "n": 8, "seconds": 0.44333945799917274, "Policy/reward": -0.1833549439907074, "Policy/grad_norm": 4.302788734436035, "Policy/value_function": 0.01310432143509388, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 16, "seconds": 0.01624462499967194}
+{"kind": "wm", "n": 9, "seconds": 0.03428462500050955, "Loss/state": 4.003844738006592, "Loss/root_pos": 0.0013429645914584398, "Loss/root_ori": 0.0035539264790713787, "Loss/joint_pos": 0.04560283198952675, "Loss/joint_vel": 9.440958023071289}
+{"kind": "policy", "n": 9, "seconds": 0.4594313749985304, "Policy/reward": -0.06866758316755295, "Policy/grad_norm": 2.0607221126556396, "Policy/value_function": 0.012355076149106026, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 17, "seconds": 0.016290375000608037}
+{"kind": "wm", "n": 10, "seconds": 0.034276292000868125, "Loss/state": 3.709925651550293, "Loss/root_pos": 0.001122546149417758, "Loss/root_ori": 0.003134765662252903, "Loss/joint_pos": 0.04457300901412964, "Loss/joint_vel": 8.915958404541016}
+{"kind": "policy", "n": 10, "seconds": 0.47108599999955914, "Policy/reward": -0.0820571705698967, "Policy/grad_norm": 1.5292929410934448, "Policy/value_function": 0.012215483002364635, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 18, "seconds": 0.016555833000893472}
+{"kind": "wm", "n": 11, "seconds": 0.03552787499938859, "Loss/state": 3.321715831756592, "Loss/root_pos": 0.0009630612330511212, "Loss/root_ori": 0.002776469336822629, "Loss/joint_pos": 0.040342699736356735, "Loss/joint_vel": 8.215385437011719}
+{"kind": "policy", "n": 11, "seconds": 0.4560278749995632, "Policy/reward": 0.12726923823356628, "Policy/grad_norm": 1.3949127197265625, "Policy/value_function": 0.006369367241859436, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 19, "seconds": 0.016810334000183502}
+{"kind": "wm", "n": 12, "seconds": 0.03584545899866498, "Loss/state": 3.0761590003967285, "Loss/root_pos": 0.0009008190827444196, "Loss/root_ori": 0.0024413138162344694, "Loss/joint_pos": 0.03828290104866028, "Loss/joint_vel": 7.60092830657959}
+{"kind": "policy", "n": 12, "seconds": 0.44465362499977346, "Policy/reward": 0.10021613538265228, "Policy/grad_norm": 1.4027210474014282, "Policy/value_function": 0.00954866036772728, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 20, "seconds": 0.016600667000602698}
+{"kind": "wm", "n": 13, "seconds": 0.03426704199955566, "Loss/state": 2.7643141746520996, "Loss/root_pos": 0.0007521192310377955, "Loss/root_ori": 0.002090160269290209, "Loss/joint_pos": 0.03542950749397278, "Loss/joint_vel": 7.195545196533203}
+{"kind": "policy", "n": 13, "seconds": 0.44896924999920884, "Policy/reward": 0.16629956662654877, "Policy/grad_norm": 1.6544294357299805, "Policy/value_function": 0.008304684422910213, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 21, "seconds": 0.01627570900018327}
+{"kind": "wm", "n": 14, "seconds": 0.03340204099913535, "Loss/state": 2.574852228164673, "Loss/root_pos": 0.0006500197341665626, "Loss/root_ori": 0.0018855921225622296, "Loss/joint_pos": 0.03393115848302841, "Loss/joint_vel": 6.770106315612793}
+{"kind": "policy", "n": 14, "seconds": 0.44646499999907974, "Policy/reward": 0.15052051842212677, "Policy/grad_norm": 1.2571079730987549, "Policy/value_function": 0.005280782002955675, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 22, "seconds": 0.01641150000068592}
+{"kind": "wm", "n": 15, "seconds": 0.034971417000633664, "Loss/state": 2.5738518238067627, "Loss/root_pos": 0.0006175051676109433, "Loss/root_ori": 0.0018400931730866432, "Loss/joint_pos": 0.03461822494864464, "Loss/joint_vel": 6.748562812805176}
+{"kind": "policy", "n": 15, "seconds": 0.4480520839988458, "Policy/reward": 0.22742311656475067, "Policy/grad_norm": 0.6939011812210083, "Policy/value_function": 0.0052887569181621075, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 23, "seconds": 0.014952249999623746}
+{"kind": "wm", "n": 16, "seconds": 0.034891875000539585, "Loss/state": 2.517043113708496, "Loss/root_pos": 0.000561539432965219, "Loss/root_ori": 0.0015984749188646674, "Loss/joint_pos": 0.03569381684064865, "Loss/joint_vel": 6.755212783813477}
+{"kind": "policy", "n": 16, "seconds": 0.4450184170000284, "Policy/reward": 0.2618879973888397, "Policy/grad_norm": 0.5975810289382935, "Policy/value_function": 0.0035009849816560745, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 24, "seconds": 0.016665708000800805}
+{"kind": "wm", "n": 17, "seconds": 0.03431624999939231, "Loss/state": 2.339036464691162, "Loss/root_pos": 0.0005497753154486418, "Loss/root_ori": 0.0014596773544326425, "Loss/joint_pos": 0.033045873045921326, "Loss/joint_vel": 6.311335563659668}
+{"kind": "policy", "n": 17, "seconds": 0.44263991700063343, "Policy/reward": 0.27873456478118896, "Policy/grad_norm": 0.6189568638801575, "Policy/value_function": 0.004334035329520702, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 25, "seconds": 0.01615562499864609}
+{"kind": "wm", "n": 18, "seconds": 0.034902332999990904, "Loss/state": 2.3128621578216553, "Loss/root_pos": 0.000490110251121223, "Loss/root_ori": 0.0015223589725792408, "Loss/joint_pos": 0.03271276503801346, "Loss/joint_vel": 6.145911693572998}
+{"kind": "policy", "n": 18, "seconds": 0.4427625419994001, "Policy/reward": 0.1956595629453659, "Policy/grad_norm": 0.8489328622817993, "Policy/value_function": 0.0040878537110984325, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 26, "seconds": 0.016724208000596263}
+{"kind": "wm", "n": 19, "seconds": 0.034885208999185124, "Loss/state": 2.064833402633667, "Loss/root_pos": 0.00043695891508832574, "Loss/root_ori": 0.0012672054581344128, "Loss/joint_pos": 0.02973293699324131, "Loss/joint_vel": 5.675025939941406}
+{"kind": "policy", "n": 19, "seconds": 0.600476666000759, "Policy/reward": 0.26889532804489136, "Policy/grad_norm": 0.7678977847099304, "Policy/value_function": 0.0037938165478408337, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 27, "seconds": 0.017318958998657763}
+{"kind": "wm", "n": 20, "seconds": 0.03504133400019782, "Loss/state": 2.05818510055542, "Loss/root_pos": 0.0004938719212077558, "Loss/root_ori": 0.001335077453404665, "Loss/joint_pos": 0.028646767139434814, "Loss/joint_vel": 5.488036155700684}
+{"kind": "policy", "n": 20, "seconds": 0.44630720900022425, "Policy/reward": 0.26458844542503357, "Policy/grad_norm": 0.61481773853302, "Policy/value_function": 0.0054002562537789345, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 28, "seconds": 0.017429249999622698}
+{"kind": "wm", "n": 21, "seconds": 0.035248958000011044, "Loss/state": 2.102799415588379, "Loss/root_pos": 0.0004521357186604291, "Loss/root_ori": 0.001238868571817875, "Loss/joint_pos": 0.03060482069849968, "Loss/joint_vel": 5.780906677246094}
+{"kind": "policy", "n": 21, "seconds": 0.4461561669995717, "Policy/reward": 0.2268332839012146, "Policy/grad_norm": 0.6704249382019043, "Policy/value_function": 0.004329346120357513, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 29, "seconds": 0.01521087499895657}
+{"kind": "wm", "n": 22, "seconds": 0.035232416999861016, "Loss/state": 2.0335593223571777, "Loss/root_pos": 0.0004373672418296337, "Loss/root_ori": 0.001206294633448124, "Loss/joint_pos": 0.029579222202301025, "Loss/joint_vel": 5.544073104858398}
+{"kind": "policy", "n": 22, "seconds": 0.44114662500032864, "Policy/reward": 0.23660804331302643, "Policy/grad_norm": 0.7131856679916382, "Policy/value_function": 0.004969052970409393, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 30, "seconds": 0.016367707999961567}
+{"kind": "wm", "n": 23, "seconds": 0.034060500000123284, "Loss/state": 1.8241852521896362, "Loss/root_pos": 0.00045622815378010273, "Loss/root_ori": 0.001041518640704453, "Loss/joint_pos": 0.0260476041585207, "Loss/joint_vel": 5.1113200187683105}
+{"kind": "policy", "n": 23, "seconds": 0.4463315830016654, "Policy/reward": 0.22083958983421326, "Policy/grad_norm": 0.8105117678642273, "Policy/value_function": 0.0064687603153288364, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 31, "seconds": 0.01753537500007951}
+{"kind": "wm", "n": 24, "seconds": 0.03403516599973955, "Loss/state": 1.8904582262039185, "Loss/root_pos": 0.000433708424679935, "Loss/root_ori": 0.0010541747324168682, "Loss/joint_pos": 0.027642924338579178, "Loss/joint_vel": 5.248506546020508}
+{"kind": "policy", "n": 24, "seconds": 0.4466848749998462, "Policy/reward": 0.18175019323825836, "Policy/grad_norm": 0.7333153486251831, "Policy/value_function": 0.008741104044020176, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 32, "seconds": 0.016613416000836878}
+{"kind": "wm", "n": 25, "seconds": 0.034126916998502566, "Loss/state": 1.7959426641464233, "Loss/root_pos": 0.0004348706570453942, "Loss/root_ori": 0.0009923335164785385, "Loss/joint_pos": 0.026079654693603516, "Loss/joint_vel": 5.001662254333496}
+{"kind": "policy", "n": 25, "seconds": 0.4438853330011625, "Policy/reward": 0.16635361313819885, "Policy/grad_norm": 0.9346498847007751, "Policy/value_function": 0.006971534341573715, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 33, "seconds": 0.015240417000313755}
+{"kind": "wm", "n": 26, "seconds": 0.034601542000018526, "Loss/state": 1.8144397735595703, "Loss/root_pos": 0.00035767460940405726, "Loss/root_ori": 0.0009633140871301293, "Loss/joint_pos": 0.027450967580080032, "Loss/joint_vel": 5.0991692543029785}
+{"kind": "policy", "n": 26, "seconds": 0.44531450000067707, "Policy/reward": 0.28784698247909546, "Policy/grad_norm": 0.7486914396286011, "Policy/value_function": 0.004653920419514179, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 34, "seconds": 0.01680070899965358}
+{"kind": "wm", "n": 27, "seconds": 0.03466833399943425, "Loss/state": 1.690039873123169, "Loss/root_pos": 0.0003347627352923155, "Loss/root_ori": 0.0009520448511466384, "Loss/joint_pos": 0.025115860626101494, "Loss/joint_vel": 4.760793685913086}
+{"kind": "policy", "n": 27, "seconds": 0.44437124999967637, "Policy/reward": 0.22507239878177643, "Policy/grad_norm": 0.6323081254959106, "Policy/value_function": 0.004959979094564915, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 35, "seconds": 0.014915042000211542}
+{"kind": "wm", "n": 28, "seconds": 0.034764915999403456, "Loss/state": 1.7679784297943115, "Loss/root_pos": 0.00040946484659798443, "Loss/root_ori": 0.0008769843261688948, "Loss/joint_pos": 0.026676228269934654, "Loss/joint_vel": 4.889454364776611}
+{"kind": "policy", "n": 28, "seconds": 0.4449677499997051, "Policy/reward": 0.2683882713317871, "Policy/grad_norm": 0.6586967706680298, "Policy/value_function": 0.004552371799945831, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 36, "seconds": 0.016710666999642854}
+{"kind": "wm", "n": 29, "seconds": 0.03504191599859041, "Loss/state": 1.559093713760376, "Loss/root_pos": 0.000341965991538018, "Loss/root_ori": 0.0008619914879091084, "Loss/joint_pos": 0.02296437695622444, "Loss/joint_vel": 4.381086349487305}
+{"kind": "policy", "n": 29, "seconds": 0.4426042499999312, "Policy/reward": 0.33602648973464966, "Policy/grad_norm": 0.5734407901763916, "Policy/value_function": 0.0035827369429171085, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 37, "seconds": 0.01607812499969441}
+{"kind": "wm", "n": 30, "seconds": 0.03491991700138897, "Loss/state": 1.5551698207855225, "Loss/root_pos": 0.00031939998734742403, "Loss/root_ori": 0.0008047648007050157, "Loss/joint_pos": 0.023497097194194794, "Loss/joint_vel": 4.430392265319824}
+{"kind": "policy", "n": 30, "seconds": 0.44327458400039177, "Policy/reward": 0.34838080406188965, "Policy/grad_norm": 0.5129337906837463, "Policy/value_function": 0.00339726684615016, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 38, "seconds": 0.016449415999886696}
+{"kind": "wm", "n": 31, "seconds": 0.03510804200050188, "Loss/state": 1.4639146327972412, "Loss/root_pos": 0.00028496631421148777, "Loss/root_ori": 0.0007895383751019835, "Loss/joint_pos": 0.02202450856566429, "Loss/joint_vel": 4.178208351135254}
+{"kind": "policy", "n": 31, "seconds": 0.44317045800016786, "Policy/reward": 0.3501169979572296, "Policy/grad_norm": 0.49154967069625854, "Policy/value_function": 0.0031841243617236614, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 39, "seconds": 0.014595208000173443}
+{"kind": "wm", "n": 32, "seconds": 0.03447083399987605, "Loss/state": 1.5707511901855469, "Loss/root_pos": 0.000277004117378965, "Loss/root_ori": 0.0007433423306792974, "Loss/joint_pos": 0.024765104055404663, "Loss/joint_vel": 4.453292369842529}
+{"kind": "policy", "n": 32, "seconds": 0.4456920840002567, "Policy/reward": 0.32428640127182007, "Policy/grad_norm": 0.8466228246688843, "Policy/value_function": 0.0028086663223803043, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 40, "seconds": 0.01588445900051738}
+{"kind": "wm", "n": 33, "seconds": 0.03580412500014063, "Loss/state": 1.4135663509368896, "Loss/root_pos": 0.00026878429343923926, "Loss/root_ori": 0.0007035057060420513, "Loss/joint_pos": 0.021724851801991463, "Loss/joint_vel": 4.098589897155762}
+{"kind": "policy", "n": 33, "seconds": 0.44471866599997156, "Policy/reward": 0.39613768458366394, "Policy/grad_norm": 0.44689592719078064, "Policy/value_function": 0.002276235492900014, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 41, "seconds": 0.015861417001360678}
+{"kind": "wm", "n": 34, "seconds": 0.034641583000848186, "Loss/state": 1.42177152633667, "Loss/root_pos": 0.00025709037436172366, "Loss/root_ori": 0.000790391000919044, "Loss/joint_pos": 0.021437469869852066, "Loss/joint_vel": 4.031844139099121}
+{"kind": "policy", "n": 34, "seconds": 0.44448441700114927, "Policy/reward": 0.4566056728363037, "Policy/grad_norm": 0.5020152926445007, "Policy/value_function": 0.0027302734088152647, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 42, "seconds": 0.015384917000119458}
+{"kind": "wm", "n": 35, "seconds": 0.03406712500145659, "Loss/state": 1.308449625968933, "Loss/root_pos": 0.0002272557030664757, "Loss/root_ori": 0.0006783348508179188, "Loss/joint_pos": 0.02017362415790558, "Loss/joint_vel": 3.742485523223877}
+{"kind": "policy", "n": 35, "seconds": 0.4452201250005601, "Policy/reward": 0.4398021996021271, "Policy/grad_norm": 0.44321131706237793, "Policy/value_function": 0.0024041819851845503, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 43, "seconds": 0.015849290999540244}
+{"kind": "wm", "n": 36, "seconds": 0.03356316699864692, "Loss/state": 1.2391711473464966, "Loss/root_pos": 0.00025478657335042953, "Loss/root_ori": 0.0006320777465589345, "Loss/joint_pos": 0.018751414492726326, "Loss/joint_vel": 3.5690159797668457}
+{"kind": "policy", "n": 36, "seconds": 0.4455446249994566, "Policy/reward": 0.4457740783691406, "Policy/grad_norm": 0.5007922649383545, "Policy/value_function": 0.0017899457598105073, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 44, "seconds": 0.016129333000208135}
+{"kind": "wm", "n": 37, "seconds": 0.035257790999821736, "Loss/state": 1.2085109949111938, "Loss/root_pos": 0.00022581992379855365, "Loss/root_ori": 0.0005891259061172605, "Loss/joint_pos": 0.018635621294379234, "Loss/joint_vel": 3.5775179862976074}
+{"kind": "policy", "n": 37, "seconds": 0.4437294589988596, "Policy/reward": 0.4739416837692261, "Policy/grad_norm": 0.5106641054153442, "Policy/value_function": 0.001979293767362833, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 45, "seconds": 0.016507042000739602}
+{"kind": "wm", "n": 38, "seconds": 0.03453975000047649, "Loss/state": 1.2524518966674805, "Loss/root_pos": 0.000268224801402539, "Loss/root_ori": 0.0006332678021863103, "Loss/joint_pos": 0.018926870077848434, "Loss/joint_vel": 3.5659258365631104}
+{"kind": "policy", "n": 38, "seconds": 0.4439349170006608, "Policy/reward": 0.478128582239151, "Policy/grad_norm": 0.45695316791534424, "Policy/value_function": 0.0015525635099038482, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 46, "seconds": 0.016533375001017703}
+{"kind": "wm", "n": 39, "seconds": 0.03477316600037739, "Loss/state": 1.2045600414276123, "Loss/root_pos": 0.0002399603690719232, "Loss/root_ori": 0.0005984029266983271, "Loss/joint_pos": 0.01838860660791397, "Loss/joint_vel": 3.511843681335449}
+{"kind": "policy", "n": 39, "seconds": 0.44517445800011046, "Policy/reward": 0.47477662563323975, "Policy/grad_norm": 0.40131762623786926, "Policy/value_function": 0.0015935497358441353, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 47, "seconds": 0.01622095799939416}
+{"kind": "wm", "n": 40, "seconds": 0.03429216699987592, "Loss/state": 1.0680434703826904, "Loss/root_pos": 0.00020524927822407335, "Loss/root_ori": 0.0006021360168233514, "Loss/joint_pos": 0.015866834670305252, "Loss/joint_vel": 3.074727773666382}
+{"kind": "policy", "n": 40, "seconds": 0.4418939589995716, "Policy/reward": 0.4918243885040283, "Policy/grad_norm": 0.4942779839038849, "Policy/value_function": 0.002049497328698635, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 48, "seconds": 0.01643179200073064}
+{"kind": "wm", "n": 41, "seconds": 0.03502170800129534, "Loss/state": 1.114525318145752, "Loss/root_pos": 0.00023156270617619157, "Loss/root_ori": 0.0005677035078406334, "Loss/joint_pos": 0.01683700829744339, "Loss/joint_vel": 3.2194132804870605}
+{"kind": "policy", "n": 41, "seconds": 0.44487958300123864, "Policy/reward": 0.4746156930923462, "Policy/grad_norm": 0.46263936161994934, "Policy/value_function": 0.0019720089621841908, "Policy/bc_loss": 0.0}
+{"kind": "collect", "n": 49, "seconds": 0.016099375001431326}
+{"kind": "wm", "n": 42, "seconds": 0.035456792000331916, "Loss/state": 1.1303210258483887, "Loss/root_pos": 0.00021602828928735107, "Loss/root_ori": 0.0005444598500616848, "Loss/joint_pos": 0.017511198297142982, "Loss/joint_vel": 3.2668614387512207}
+{"kind": "policy", "n": 42, "seconds": 0.4463473330015404, "Policy/reward": 0.592022716999054, "Policy/grad_norm": 0.60493004322052, "Policy/value_function": 0.0017471106257289648, "Policy/bc_loss": 0.0}
+{"kind": "summary", "wall_seconds": 25.110381167000014, "peak_rss_bytes": 1651048448, "mps_driver_allocated_bytes_peak": 458752}

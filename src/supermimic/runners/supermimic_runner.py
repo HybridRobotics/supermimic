@@ -1,3 +1,4 @@
+# Modified by Hongyi Hao, 2026: optional separate sim device (e.g. sim on cpu, learners on mps), opt-in fp32 Muon Newton-Schulz, the backend option with the hooks the MLX runner overrides, a local run_config.json and metrics.jsonl for each run, and stopping and resuming a run.
 from __future__ import annotations
 
 import time
@@ -5,13 +6,14 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 import torch
 import tyro
 import wandb
 from tensordict import TensorDict
 
+from supermimic.device_bridge import on_device
 from supermimic.envs.world_model_env import WorldModelEnv, sample_start
 from supermimic.learners.policy_learner import (
   ActorCriticPolicyLearner,
@@ -24,7 +26,15 @@ from supermimic.models import Dynamics, MultiEncoderAE, build_mlp
 from supermimic.replay_buffer import FieldSpec, ReplayBuffer
 from supermimic.representations import StateRepresentation, create_representation
 from supermimic.runners.exporter import export_actor_as_onnx
+from supermimic.runners.local_run import save_run_config
 from supermimic.runners.reset_sampling import ReturnSampler, ReturnSamplerCfg
+from supermimic.runners.resume import (
+  StopRequest,
+  drop_rows_from,
+  load_optimizer_state,
+  load_resume_state,
+  save_resume_state,
+)
 from supermimic.sim_context import SimContext
 from supermimic.tasks.task_spec import (
   TasksCfg,
@@ -84,6 +94,15 @@ class SuperMimicRunnerCfg:
   train.py resolves this into the motion command's cfg before the env is built
   ('return' drives mjlab's 'external' mode)."""
   return_sampler: ReturnSamplerCfg = field(default_factory=ReturnSamplerCfg)
+  backend: Literal["torch", "mlx"] = "torch"
+  """Learning stack: torch, or MLX on Apple silicon (gencoord only; the sim and
+  everything else in torch then run on the CPU)."""
+  mlx_grad_checkpoint: bool = False
+  """MLX only: recompute each imagined step in the policy's backward pass instead
+  of storing it. Same gradients, about a tenth of the memory, 30-40% slower."""
+  muon_ns_fp32: bool = False
+  """Run Muon's Newton-Schulz orthogonalization in float32 instead of torch's
+  bfloat16 (slow on CPUs). Off by default, which keeps torch.optim.Muon as is."""
 
 
 @dataclass
@@ -127,7 +146,8 @@ def build_world_model(
 
   print(f"[INFO] State Dim: {num_full_state}, Goal Dim: {num_goals}")
 
-  sim_context = SimContext.from_env(env.unwrapped)
+  # On the learners' device; a no-op when the env shares it.
+  sim_context = SimContext.from_env(env.unwrapped).to(device)
   sim_ctx_dim = sim_context.output_dim
   print(
     f"[INFO] Sim Context: {sim_ctx_dim} dim ({[s.name for s in sim_context.specs]})"
@@ -237,12 +257,16 @@ class SuperMimicRunner:
     task_id: str,
     registry_name: str | None = None,
     device: str = "cuda:0",
+    sim_device: str | None = None,
   ):
+    """``device`` runs the learners, replay buffer and world model;
+    ``sim_device`` (default: ``device``) is where ``env`` was built."""
     self.env = env
     self.cfg = cfg
     self.task_id = task_id
     self.registry_name = registry_name
     self.device = device
+    self.sim_device = sim_device or device
 
     self._init_common()
     self._init_policy()
@@ -251,7 +275,7 @@ class SuperMimicRunner:
       run_name=cfg.run_name,
       num_envs=env.num_envs,
       max_episode_length=env.max_episode_length,
-      device=device,
+      device=self.sim_device,  # it only accumulates env outputs
     )
 
   def _init_common(self) -> None:
@@ -268,8 +292,16 @@ class SuperMimicRunner:
 
     self.action_manager = self.env.unwrapped.action_manager
     self.motion_cmd = self.env.unwrapped.command_manager.get_term("motion")
-    self.motion = self.motion_cmd.motion
+    # The env's clip, or a learner-device copy of it when the sim lives elsewhere.
+    self.motion = on_device(self.motion_cmd.motion, self.device)
 
+    self._init_wm_training()
+
+    self._pending_norm_updates: list[tuple] = []
+    self._sim_history: torch.Tensor | None = None
+
+  def _init_wm_training(self) -> None:
+    """Build the replay buffer and the world-model learner."""
     self.replay_buffer = ReplayBuffer(
       schema=self._buffer_schema(),
       buffer_size=self.cfg.buffer_size,
@@ -277,11 +309,12 @@ class SuperMimicRunner:
       device=self.device,
     )
     self.world_model_learner = WorldModelLearner(
-      self._dynamics, self._representation, self.cfg.wm, device=self.device
+      self._dynamics,
+      self._representation,
+      self.cfg.wm,
+      device=self.device,
+      muon_ns_fp32=self.cfg.muon_ns_fp32,
     )
-
-    self._pending_norm_updates: list[tuple] = []
-    self._sim_history: torch.Tensor | None = None
 
   def _seed_sim_history(self) -> None:
     """Seed the real-sim obs-history ring with the noised current sensor."""
@@ -346,18 +379,19 @@ class SuperMimicRunner:
     """Step the env, write the transition to the replay buffer and queue
     ``actor_td`` for the actor-normalizer update."""
     motion_cmd = self.env.unwrapped.command_manager.get_term("motion")
-    motion_times = motion_cmd.time_steps.clone()
+    # Sim tensors cross to the learner device here (a no-op on one device).
+    motion_times = motion_cmd.time_steps.clone().to(self.device)
 
     raw_actions = actions.detach().clone()
-    prev_action = self.action_manager.action.clone()
+    prev_action = self.action_manager.action.clone().to(self.device)
 
-    next_obs, rewards, dones, extras = self.env.step(actions)
+    next_obs, rewards, dones, extras = self.env.step(actions.to(self.sim_device))
 
     truncated = extras.get(
       "time_outs",
-      torch.zeros(self.env.num_envs, dtype=torch.bool, device=self.device),
-    )
-    terminated = dones.bool() & ~truncated
+      torch.zeros(self.env.num_envs, dtype=torch.bool, device=self.sim_device),
+    ).to(self.device)
+    terminated = dones.to(self.device).bool() & ~truncated
 
     fields: dict[str, torch.Tensor] = {
       "state": curr_states,
@@ -416,6 +450,19 @@ class SuperMimicRunner:
         artifact = api.artifact(name)
         wandb.run.use_artifact(artifact)
 
+  def _save_run_config(self, log_dir: Path) -> None:
+    """Record the settings that rebuild this run (see train.py's ``--resume``)."""
+    save_run_config(
+      log_dir,
+      self.task_id,
+      asdict(self.cfg),
+      self.motion_cmd.cfg.motion_file,
+      num_envs=self.env.num_envs,
+      seed=self.env.unwrapped.cfg.seed,
+      device=self.device,
+      sim_device=None if self.sim_device == self.device else self.sim_device,
+    )
+
   def _cleanup(self) -> None:
     """Close environment and finish W&B run."""
     env_close_fn = getattr(self.env, "close", None)
@@ -445,8 +492,6 @@ class SuperMimicRunner:
       output_dim=1,
     ).to(self.device)
 
-    policy_cfg = self.cfg.policy
-
     self.wm_env = WorldModelEnv(
       dynamics=self._dynamics,
       representation=self._representation,
@@ -454,20 +499,35 @@ class SuperMimicRunner:
       task_specs=self._active_task_specs,
       history_length=self.cfg.history_length,
       termination_softness=self.cfg.termination_softness,
+      device=self.device,
     )
     if torch.cuda.is_available():
       self.wm_env.step = torch.compile(self.wm_env.step)
       self.wm_env.reset = torch.compile(self.wm_env.reset)
 
     self._configure_reset_sampling()
+    self._init_policy_learner(actor, critic)
 
+  def _init_policy_learner(
+    self, actor: MultiEncoderAE, critic: torch.nn.Module
+  ) -> None:
+    policy_cfg = self.cfg.policy
     if isinstance(policy_cfg, ActorCriticPolicyLearnerCfg):
       self.policy_learner = ActorCriticPolicyLearner(
-        actor, critic, self.wm_env, policy_cfg, device=self.device
+        actor,
+        critic,
+        self.wm_env,
+        policy_cfg,
+        device=self.device,
+        muon_ns_fp32=self.cfg.muon_ns_fp32,
       )
     else:
       self.policy_learner = BpttPolicyLearner(
-        actor, self.wm_env, policy_cfg, device=self.device
+        actor,
+        self.wm_env,
+        policy_cfg,
+        device=self.device,
+        muon_ns_fp32=self.cfg.muon_ns_fp32,
       )
 
   def _build_sim_obs_td(
@@ -513,7 +573,9 @@ class SuperMimicRunner:
       frame_count=self.motion.time_step_total,
       num_envs=self.env.num_envs,
       max_step_reward=self.wm_env.max_step_reward,
-      device=self.device,
+      # It reads sim outputs and steers the sim's motion command (and keeps a
+      # float64 accumulator, which MPS lacks), so it lives with the sim.
+      device=self.sim_device,
     )
 
   def step(self) -> int:
@@ -523,7 +585,8 @@ class SuperMimicRunner:
       sim_actor_obs = obs["actor"].to(self.device)
 
       # Pre-step frames; env.step() advances time_steps in place.
-      motion_times = self.motion_cmd.time_steps.to(self.device).clone()
+      sim_motion_times = self.motion_cmd.time_steps.clone()
+      motion_times = sim_motion_times.to(self.device)
 
       rep_state = self._representation.represent(curr_states)
       aux_state = self._representation.extract_aux_state(curr_states)
@@ -544,35 +607,145 @@ class SuperMimicRunner:
         actor_td=actor_td,
         extra_fields=extra_fields,
       )
-      self._advance_sim_history(next_obs["actor"].to(self.device), dones)
-      terminated = self.env.unwrapped.termination_manager.terminated
-      self.logger.process_env_step(rewards, terminated, extras)
-
-      if self._sampler is not None:
-        # A failure on a step that also times out counts as the time-out.
-        manager = self.env.unwrapped.termination_manager
-        truncated = manager.time_outs.to(self.device, torch.bool)
-        clip_end = manager.get_term("motion_end").to(self.device, torch.bool)
-        weights = self._sampler.record(
-          motion_times,
-          rewards,
-          terminated.to(self.device, torch.bool) & ~truncated,
-          clip_end,
-          truncated & ~clip_end,
-        )
-        if weights is not None:
-          self.motion_cmd.set_sampling_distribution(weights)
+      self._advance_sim_history(
+        next_obs["actor"].to(self.device), dones.to(self.device)
+      )
+      self._record_env_step(sim_motion_times, rewards, extras)
 
     self._flush_normalization()
     return self.env.num_envs
+
+  def _record_env_step(
+    self, sim_motion_times: torch.Tensor, rewards: torch.Tensor, extras: dict
+  ) -> None:
+    """Log one env step and feed it to the reset sampler."""
+    terminated = self.env.unwrapped.termination_manager.terminated
+    self.logger.process_env_step(rewards, terminated, extras)
+
+    if self._sampler is not None:
+      # A failure on a step that also times out counts as the time-out.
+      manager = self.env.unwrapped.termination_manager
+      truncated = manager.time_outs.to(self.sim_device, torch.bool)
+      clip_end = manager.get_term("motion_end").to(self.sim_device, torch.bool)
+      weights = self._sampler.record(
+        sim_motion_times,
+        rewards,
+        terminated.to(self.sim_device, torch.bool) & ~truncated,
+        clip_end,
+        truncated & ~clip_end,
+      )
+      if weights is not None:
+        self.motion_cmd.set_sampling_distribution(weights)
 
   def _update_actor_normalization(self, actor_inputs: tuple[TensorDict, ...]) -> None:
     self.policy_learner.actor.train()
     for actor_td in actor_inputs:
       self.policy_learner.actor.update_normalization(actor_td)
 
-  def run(self) -> None:
-    log_dir = self._create_log_dir()
+  def _sample_start(self) -> TensorDict:
+    return sample_start(
+      self.replay_buffer, self.cfg.history_length, self.cfg.policy.batch_size
+    )
+
+  def _sync_checkpoint_modules(self) -> None:
+    """Called before checkpointing, for a backend that trains copies of the torch
+    modules."""
+
+  def _load_checkpoint_modules(self) -> None:
+    """The reverse, called after the torch modules were loaded."""
+
+  def _optimizers(self) -> dict[str, list]:
+    """Every optimizer, by the model it trains."""
+    learner = self.policy_learner
+    optimizers = {
+      "world_model": self.world_model_learner.optimizers,
+      "actor": learner.actor_optimizers,
+    }
+    if isinstance(learner, ActorCriticPolicyLearner):
+      optimizers["critic"] = learner.critic_optimizers
+    return optimizers
+
+  def _seed(self, seed: int) -> None:
+    torch.manual_seed(seed)
+
+  def _resume_state(self, step: int, log_count: int) -> dict[str, Any]:
+    """The ``resume.pt`` contents after training step ``step``."""
+    critic = getattr(self.policy_learner, "critic", None)
+    sampler = self._sampler
+    return {
+      "backend": self.cfg.backend,
+      "step": step,
+      "log_count": log_count,
+      "tot_timesteps": self.logger.tot_timesteps,
+      "tot_time": self.logger.tot_time,
+      "world_model": self._wm.bundle(),
+      "actor": self.policy_learner.actor.state_dict(),
+      "critic": None if critic is None else critic.state_dict(),
+      "optimizers": {
+        name: [optimizer.state_dict() for optimizer in optimizers]
+        for name, optimizers in self._optimizers().items()
+      },
+      "sampler": None
+      if sampler is None
+      else {name: getattr(sampler, name) for name in ("value", "count", "effort")},
+    }
+
+  def _load_resume_state(self, state: dict[str, Any]) -> None:
+    if state["backend"] != self.cfg.backend:
+      raise ValueError(
+        f"the run was trained with the {state['backend']} backend and cannot be "
+        f"resumed with {self.cfg.backend}"
+      )
+    self._wm.load_bundle(state["world_model"])
+    self.policy_learner.actor.load_state_dict(state["actor"])
+    critic = getattr(self.policy_learner, "critic", None)
+    if critic is not None:
+      critic.load_state_dict(state["critic"])
+    self._load_checkpoint_modules()
+    for name, optimizers in self._optimizers().items():
+      for optimizer, saved in zip(optimizers, state["optimizers"][name], strict=True):
+        load_optimizer_state(optimizer, saved)
+    if self._sampler is not None and state["sampler"] is not None:
+      for name, saved in state["sampler"].items():
+        getattr(self._sampler, name).copy_(saved)
+    self.logger.tot_timesteps = state["tot_timesteps"]
+    self.logger.tot_time = state["tot_time"]
+    # Other random draws than the run's first steps made.
+    self._seed(torch.initial_seed() + state["step"])
+
+  def _refill_buffer(self, num_steps: int) -> int:
+    """Step the env without training until the replay buffer holds what a run of
+    ``num_steps`` steps had in it. Returns the number of transitions."""
+    num_steps = min(num_steps, self.cfg.buffer_size)
+    if num_steps == 0:
+      return 0
+    print(f"[INFO] Refilling the replay buffer ({num_steps} steps)...")
+    # All envs were just reset together. Spread their time-outs, or a policy that
+    # rarely falls would keep them in step.
+    ages = torch.randint_like(self.env.episode_length_buf, self.env.max_episode_length)
+    self.env.episode_length_buf[:] = ages
+    self.logger.cur_episode_length[:] = ages
+    return sum(self.step() for _ in range(num_steps))
+
+  def run(self, resume_from: Path | None = None) -> None:
+    """Train. ``resume_from`` continues the run saved in that log directory."""
+    first_step = log_count = 0
+    if resume_from is None:
+      log_dir = self._create_log_dir()
+    else:
+      log_dir = resume_from
+      state = load_resume_state(log_dir)
+      first_step, log_count = state["step"] + 1, state["log_count"]
+      if first_step >= self.cfg.max_iterations:
+        raise SystemExit(
+          f"[ERROR] {log_dir} has already trained {first_step} steps: raise "
+          "--runner.max-iterations to train it further"
+        )
+      self._load_resume_state(state)
+      drop_rows_from(log_dir / "metrics.jsonl", log_count)
+      print(f"[INFO] Resuming {log_dir} at step {first_step}")
+    self._save_run_config(log_dir)
+    self.logger.metrics_path = log_dir / "metrics.jsonl"
     self._init_wandb(log_dir)
 
     self.env.reset()
@@ -588,16 +761,16 @@ class SuperMimicRunner:
       * self.cfg.replay_ratio
     )
 
-    num_collected_steps = 0
     start_time = time.time()
+    num_collected_steps = self._refill_buffer(first_step)
     wm_learn_time = 0.0
     policy_learn_time = 0.0
     loss_dict: dict[str, torch.Tensor] = {}
-    log_count = 0
     uploader = ThreadPoolExecutor(max_workers=1)
     upload: Future | None = None
+    stop = StopRequest()
 
-    for step in range(self.cfg.max_iterations):
+    for step in range(first_step, self.cfg.max_iterations):
       num_collected_steps += self.step()
 
       for _ in range(should_train(step)):
@@ -608,12 +781,7 @@ class SuperMimicRunner:
           self.replay_buffer.sample(self.cfg.wm.horizon, self.cfg.wm.batch_size)
           for _ in range(self.cfg.wm.num_batches)
         )
-        starts = (
-          sample_start(
-            self.replay_buffer, self.cfg.history_length, self.cfg.policy.batch_size
-          )
-          for _ in range(self.cfg.policy.num_batches)
-        )
+        starts = (self._sample_start() for _ in range(self.cfg.policy.num_batches))
 
         start_wm_time = time.time()
         wm_logs = self.world_model_learner.update(data)
@@ -647,13 +815,14 @@ class SuperMimicRunner:
         policy_learn_time = 0
         num_collected_steps = 0
 
-      if step % self.cfg.save_interval == 0:
+      if step % self.cfg.save_interval == 0 or stop.requested:
         assert wandb.run is not None  # _init_wandb ran before the loop
         # The previous version must be logged before its files are overwritten.
         if upload is not None:
           upload.result()
         world_model_path = str(log_dir / "world_model.pt")
         actor_path = str(log_dir / "actor.pt")
+        self._sync_checkpoint_modules()
         torch.save(self._wm.bundle(), world_model_path)
         torch.save(self.policy_learner.actor.state_dict(), actor_path)
         checkpoint_files = [world_model_path, actor_path]
@@ -662,6 +831,7 @@ class SuperMimicRunner:
           critic_path = str(log_dir / "critic.pt")
           torch.save(critic.state_dict(), critic_path)
           checkpoint_files.append(critic_path)
+        save_resume_state(log_dir, self._resume_state(step, log_count))
         # Skip ONNX export on huge datasets.
         if (
           self._representation.actor_obs_mode == "proprio"
@@ -676,5 +846,10 @@ class SuperMimicRunner:
           )
         upload = uploader.submit(log_model_artifact, checkpoint_files)
 
+      if stop.requested:
+        print(f"[INFO] Stopped after step {step}. To continue: --resume {log_dir}")
+        break
+
+    stop.restore()
     uploader.shutdown()
     self._cleanup()

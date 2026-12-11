@@ -1,3 +1,4 @@
+# Modified by Hongyi Hao, 2026: bind() moves sim-owned tables to the representation's device (split sim/learner devices).
 """State representations for the world model.
 
 Two representations are provided:
@@ -27,6 +28,7 @@ if TYPE_CHECKING:
 
   from supermimic.sim_context import SimContext
 
+from supermimic.device_bridge import on_device
 from supermimic.utils.analytic_ik import AnalyticIK
 from supermimic.utils.gencoord_helpers import (
   compute_gencoord_state,
@@ -301,7 +303,12 @@ class StateRepresentation(nn.Module, ABC):
 
   def bind(self, env: ManagerBasedRlEnv, sim_context: SimContext) -> None:
     """Resolve env-dependent state needed by the reward and the proprio sensor."""
-    self._soft_joint_pos_limits = env.scene["robot"].data.soft_joint_pos_limits[0]
+    # .to() is a no-op when the sim and the learners share a device.
+    self._soft_joint_pos_limits = (
+      env.scene["robot"]
+      .data.soft_joint_pos_limits[0]
+      .to(self._default_joint_pos.device)
+    )
 
   @abstractmethod
   def joint_state(self, rep_state: torch.Tensor) -> torch.Tensor:
@@ -476,7 +483,9 @@ class GenCoordRepresentation(StateRepresentation):
 
   def bind(self, env: ManagerBasedRlEnv, sim_context: SimContext) -> None:
     super().bind(env, sim_context)
-    self.fk = env.command_manager.get_term("motion").motion.fk
+    self.fk = on_device(
+      env.command_manager.get_term("motion").motion.fk, self._default_joint_pos.device
+    )
 
   def represent(self, full_state: torch.Tensor) -> torch.Tensor:
     flat = full_state.reshape(-1, self.full_state_dim)
