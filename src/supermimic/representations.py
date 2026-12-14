@@ -17,7 +17,8 @@ from mjlab.utils.lab_api.math import (
   matrix_from_quat,
   quat_apply,
   quat_apply_inverse,
-  subtract_frame_transforms,
+  quat_inv,
+  quat_mul,
 )
 
 if TYPE_CHECKING:
@@ -98,17 +99,6 @@ def create_representation(
 NUM_GOAL_FRAMES = 10
 GOAL_FRAME_STRIDE = 5
 
-# wm_goal  = [content, rel_pos_b(3*N), rel_ori_b(6*N)]
-# actor_goal = [content, rel_ori_b(6*N)]
-# content = NUM_GOAL_FRAMES joint targets: per frame [joint_pos, joint_vel].
-GOAL_REL_POS_DIM = 3 * NUM_GOAL_FRAMES  # rel_pos_b: in wm_goal only
-GOAL_REL_ORI_DIM = 6 * NUM_GOAL_FRAMES  # rel_ori_b: in both wm_goal and actor_goal
-
-
-def actor_goal_dim(num_goals: int) -> int:
-  """Number of goal dimensions seen by the actor (wm_goal minus rel_pos_b)."""
-  return num_goals - GOAL_REL_POS_DIM
-
 
 PROPRIO_NOISE_HALF_WIDTHS: dict[str, float] = {
   "projected_gravity": 0.05,
@@ -137,12 +127,6 @@ def term_major_to_temporal(
   return torch.cat(parts, dim=-1)
 
 
-def extract_actor_goal(wm_goal: torch.Tensor) -> torch.Tensor:
-  """Extract actor goal from full WM goal by removing rel_pos_b dims."""
-  tail = GOAL_REL_POS_DIM + GOAL_REL_ORI_DIM
-  return torch.cat([wm_goal[..., :-tail], wm_goal[..., -GOAL_REL_ORI_DIM:]], dim=-1)
-
-
 def _root_loss_blocks(aux_state: torch.Tensor) -> dict[str, torch.Tensor]:
   """World root position (3) and rotation (9) as squared-error channels.
 
@@ -151,22 +135,6 @@ def _root_loss_blocks(aux_state: torch.Tensor) -> dict[str, torch.Tensor]:
   """
   rot = matrix_from_quat(aux_state[..., 3:7]).flatten(-2, -1)
   return {"root_pos": aux_state[..., :3], "root_ori": rot * math.sqrt(0.5)}
-
-
-def _assemble_goal(
-  content: torch.Tensor,
-  root_pos: torch.Tensor,
-  root_quat: torch.Tensor,
-  target_pos: torch.Tensor,
-  target_quat: torch.Tensor,
-) -> tuple[torch.Tensor, torch.Tensor]:
-  """Assemble ``(wm_goal, actor_goal)``; only wm_goal carries the rel_pos dims."""
-  rel_pos, rel_ori = assemble_anchor_window(
-    root_pos, root_quat, target_pos, target_quat
-  )
-  wm_goal = torch.cat([content, rel_pos, rel_ori], dim=-1)
-  actor_goal = torch.cat([content, rel_ori], dim=-1)
-  return wm_goal, actor_goal
 
 
 def goal_window_indices(
@@ -209,28 +177,31 @@ def motion_anchor_window(
   return motion.root_pos_w[idx], motion.root_quat_w[idx]
 
 
-def assemble_anchor_window(
-  root_pos: torch.Tensor,
-  root_quat: torch.Tensor,
-  target_pos: torch.Tensor,
-  target_quat: torch.Tensor,
-) -> tuple[torch.Tensor, torch.Tensor]:
-  """Per-frame motion anchor expressed relative to the robot's current root.
+def pos_in_frame(
+  frame_pos: torch.Tensor, frame_quat: torch.Tensor, pos: torch.Tensor
+) -> torch.Tensor:
+  """Positions ``(E, N, 3)`` in the frame ``(E, 3)``/``(E, 4)``, as ``(E, N * 3)``."""
+  inv = quat_inv(frame_quat)[:, None].expand(*pos.shape[:-1], 4)
+  return quat_apply(inv, pos - frame_pos[:, None]).flatten(1)
 
-  ``root_*``: ``(E, 3)`` / ``(E, 4)``; ``target_*``: ``(E, N, 3)`` / ``(E, N, 4)``.
-  Returns flattened ``(rel_pos (E, N*3), rel_ori_rot6d (E, N*6))``. The world-frame
-  origin offset cancels in the relative transform, so callers only need the root
-  and target anchors expressed in a common frame.
-  """
-  num_envs, num_frames = target_pos.shape[:2]
-  root_pos = root_pos[:, None, :].expand(num_envs, num_frames, 3).reshape(-1, 3)
-  root_quat = root_quat[:, None, :].expand(num_envs, num_frames, 4).reshape(-1, 4)
-  rel_pos, rel_ori_w = subtract_frame_transforms(
-    root_pos, root_quat, target_pos.reshape(-1, 3), target_quat.reshape(-1, 4)
-  )
-  rel_pos = rel_pos.reshape(num_envs, -1)
-  rel_ori = quat_to_rot6d(rel_ori_w).reshape(num_envs, -1)
-  return rel_pos, rel_ori
+
+def rot6d_in_frame(frame_quat: torch.Tensor, quat: torch.Tensor) -> torch.Tensor:
+  """Rotations ``(E, N, 4)`` relative to the frame ``(E, 4)``, rot6d ``(E, N * 6)``."""
+  rel = quat_mul(quat_inv(frame_quat)[:, None].expand_as(quat), quat)
+  return quat_to_rot6d(rel).flatten(1)
+
+
+def _assemble_goal(
+  joints: torch.Tensor,
+  pos: torch.Tensor,
+  quat: torch.Tensor,
+  aux_state: torch.Tensor,
+  origin: Literal["robot", "reference"],
+) -> torch.Tensor:
+  root_pos, root_quat = aux_state[..., :3], aux_state[..., 3:7]
+  frame = (root_pos, root_quat) if origin == "robot" else (pos[:, 0], quat[:, 0])
+  anchor_pos = pos_in_frame(*frame, pos)
+  return torch.cat([joints, anchor_pos, rot6d_in_frame(root_quat, quat)], dim=-1)
 
 
 _compiled_assemble_goal = torch.compile(_assemble_goal)
@@ -372,23 +343,24 @@ class StateRepresentation(nn.Module, ABC):
   # Default implementations (may be overridden)
   # ------------------------------------------------------------------
 
-  def compute_wm_goal(
+  def compute_goal(
     self,
     motion: MotionLoader,
     motion_times: torch.Tensor,
     aux_state: torch.Tensor,
-  ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Build ``(wm_goal, actor_goal)`` from the motion window at ``motion_times``.
+    origin: Literal["robot", "reference"],
+  ) -> torch.Tensor:
+    """Goal ``[joints, anchor_pos, anchor_ori]`` over the goal frames at
+    ``motion_times`` for the robot at ``aux_state``, ``(E, N * (2J + 9))``.
 
-    The single goal-build path shared by the WM env, the task goal extractor, and
-    the viewer so every site produces an identical layout.
+    Per frame, ``joints`` is the reference ``[joint_pos, joint_vel]``, ``anchor_pos``
+    the reference anchor position in the ``origin`` frame (the robot root, or the
+    reference anchor at goal frame 0) and ``anchor_ori`` the reference anchor
+    rotation relative to the robot root as rot6d.
     """
-    content = motion_goal_window(motion, motion_times)
-    target_pos, target_quat = motion_anchor_window(motion, motion_times)
-    root_pos, root_quat = aux_state[..., :3], aux_state[..., 3:7]
-    return _compiled_assemble_goal(
-      content, root_pos, root_quat, target_pos, target_quat
-    )
+    pos, quat = motion_anchor_window(motion, motion_times)
+    joints = motion_goal_window(motion, motion_times)
+    return _compiled_assemble_goal(joints, pos, quat, aux_state, origin)
 
   @abstractmethod
   def world_frame_bodies(

@@ -24,31 +24,13 @@ ANCHOR_BODY_INDEX = 3
 
 
 def make_actor_specs(velocity: bool = True) -> list[TaskSpec]:
-  """Motion (+ optional velocity) specs whose extract_training_goal is a stub.
+  """Motion (+ optional velocity) specs that extract random goals."""
 
-  Actor-forward tests drive the encoders directly and never extract goals
-  from a motion clip, so the stub guards against accidental use.
-  """
+  def spec(name: str, goal_dim: int) -> TaskSpec:
+    return TaskSpec(name, goal_dim, lambda m, t, aux: torch.randn(len(t), goal_dim))
 
-  def stub(*args, **kwargs):
-    raise AssertionError("extract_training_goal called in actor test")
-
-  specs = [
-    TaskSpec(
-      name="motion",
-      goal_dim=MOTION_GOAL_DIM,
-      extract_training_goal=stub,
-    )
-  ]
-  if velocity:
-    specs.append(
-      TaskSpec(
-        name="velocity",
-        goal_dim=VELOCITY_GOAL_DIM,
-        extract_training_goal=stub,
-      )
-    )
-  return specs
+  specs = [spec("motion", MOTION_GOAL_DIM)]
+  return [*specs, spec("velocity", VELOCITY_GOAL_DIM)] if velocity else specs
 
 
 def make_actor_obs(batch: int, history_length: int = 1) -> TensorDict:
@@ -89,10 +71,7 @@ def make_mock_wm_representation(batch: int) -> MagicMock:
   rep.synth_actor_sensor.side_effect = lambda rs, *a, **kw: rs
   rep.joint_state.side_effect = lambda rs: rs[..., :58]
   rep.add_proprio_noise.side_effect = lambda obs: obs
-  rep.compute_wm_goal.side_effect = lambda *a, **kw: (
-    torch.randn(batch, 87),  # wm_goal_obs
-    torch.randn(batch, MOTION_GOAL_DIM),  # actor_goal_obs
-  )
+  rep.compute_goal.side_effect = lambda *a, **kw: torch.randn(batch, MOTION_GOAL_DIM)
   return rep
 
 

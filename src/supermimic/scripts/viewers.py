@@ -14,11 +14,7 @@ import torch
 from mjlab.viewer import NativeMujocoViewer, ViserPlayViewer
 
 from supermimic.models import Dynamics
-from supermimic.representations import (
-  MaxCoordRepresentation,
-  StateRepresentation,
-  extract_actor_goal,
-)
+from supermimic.representations import MaxCoordRepresentation, StateRepresentation
 from supermimic.sim_context import SimContext
 from supermimic.tasks.task_spec import (
   ContinuousGoalSpec,
@@ -123,20 +119,20 @@ class SuperMimicViewerMixin:
     return torch.cat([history[:, 1:], sensor.unsqueeze(1)], dim=1)
 
   def _build_actor_goal(
-    self, curr_goals: torch.Tensor, aux_state: torch.Tensor
+    self, motion_times: torch.Tensor, aux_state: torch.Tensor
   ) -> torch.Tensor:
     """Compute goal_obs for the current task.
 
-    Motion uses the env's running motion goal; other tasks use slider state
+    Motion uses the task's goal at ``motion_times``; other tasks use slider state
     projected via the task's ``build_inference_goal_obs``. If replay mode
     is enabled for the active task, the slider is overridden by the
     precomputed motion-derived command at the current motion time.
     """
-    if self.current_task == "motion":
-      return extract_actor_goal(curr_goals)
     ts = self.task_specs[self.current_task]
+    motion_cmd = self.env.unwrapped.command_manager.get_term("motion")
+    if self.current_task == "motion":
+      return ts.extract_training_goal(motion_cmd.motion, motion_times, aux_state)
     if self._replay_mode.get(self.current_task, False):
-      motion_cmd = self.env.unwrapped.command_manager.get_term("motion")
       t = (
         motion_cmd.time_steps[0]
         .long()
@@ -218,11 +214,11 @@ class SuperMimicViewerMixin:
     try:
       with torch.no_grad():
         obs = self.env.get_observations()
-        curr_gt_states, curr_goals = obs["full_state"], obs["goal"]
+        curr_gt_states = obs["full_state"]
 
-        # Pre-step motion frame for the WM goal; env.step advances time_steps below.
+        # Pre-step motion frame for the goals; env.step advances time_steps below.
         motion_cmd = self.env.unwrapped.command_manager.get_term("motion")
-        wm_motion_times = motion_cmd.time_steps.clone()
+        motion_times = motion_cmd.time_steps.clone()
 
         # Initialize wm state at start of rollout (or if reset)
         if self.curr_wm_aux is None or self.step_in_rollout == 0:
@@ -235,7 +231,7 @@ class SuperMimicViewerMixin:
 
         # Actor step on ground-truth obs.
         gt_aux = self.representation.extract_aux_state(curr_gt_states)
-        actor_goal = self._build_actor_goal(curr_goals, gt_aux)
+        actor_goal = self._build_actor_goal(motion_times, gt_aux)
         gt_rep_state = self.representation.represent(curr_gt_states)
         sensor = self.representation.compute_actor_sensor(gt_rep_state, obs["actor"])
         self._gt_history = self._advance_history(self._gt_history, sensor)
@@ -249,15 +245,8 @@ class SuperMimicViewerMixin:
         self._step_count += 1
         self._stats_steps += 1
 
-        # Predict Next State (WM)
-        wm_goal, _ = self.representation.compute_wm_goal(
-          motion_cmd.motion,
-          wm_motion_times,
-          self.curr_wm_aux,
-        )
-
         # Closed-loop actor step on the WM-predicted state.
-        wm_actor_goal = self._build_actor_goal(wm_goal, self.curr_wm_aux)
+        wm_actor_goal = self._build_actor_goal(motion_times, self.curr_wm_aux)
         wm_sensor = self.representation.synth_actor_sensor(
           self.curr_pred_rep_state,
           self.representation.joint_state(self.curr_pred_rep_state),

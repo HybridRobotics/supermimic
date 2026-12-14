@@ -5,13 +5,9 @@ from __future__ import annotations
 import torch
 
 from supermimic.envs.world_model_env import WorldModelEnv, sample_start
-from supermimic.representations import (
-  GOAL_REL_POS_DIM,
-  NUM_GOAL_FRAMES,
-  GenCoordRepresentation,
-  _assemble_goal,
-)
-from supermimic.tasks.task_spec import TaskSpec, make_motion_task
+from supermimic.representations import GenCoordRepresentation
+from supermimic.tasks.env_cfgs import gencoord_env_cfg
+from supermimic.tasks.task_spec import make_motion_task
 from tests.conftest import (
   ACTION_DIM,
   MOTION_GOAL_DIM,
@@ -29,17 +25,11 @@ BATCH = 8
 
 
 def _make_env(history_length: int = 1) -> WorldModelEnv:
-  velocity_goal = torch.randn(BATCH, VELOCITY_GOAL_DIM)
-  velocity = TaskSpec(
-    name="velocity",
-    goal_dim=VELOCITY_GOAL_DIM,
-    extract_training_goal=lambda m, mt, aux: velocity_goal,
-  )
   wm = WorldModelEnv(
     dynamics=make_mock_dynamics(),
     representation=make_mock_wm_representation(BATCH),
     env=make_mock_command_env(),
-    task_specs=[*make_actor_specs(velocity=False), velocity],
+    task_specs=make_actor_specs(),
     history_length=history_length,
     termination_softness=SOFTNESS,
   )
@@ -126,19 +116,22 @@ class TestRepresentationApiContract:
   TaskSpec call, against a non-mocked representation.
   """
 
-  def test_goal_assembly_shapes(self):
-    aux = torch.zeros(4, 7)
-    aux[:, 3] = 1.0
-    anchor_pos = torch.zeros(4, NUM_GOAL_FRAMES, 3)
-    anchor_quat = torch.zeros(4, NUM_GOAL_FRAMES, 4)
-    anchor_quat[..., 0] = 1.0
-    wm_goal, actor_goal = _assemble_goal(
-      torch.zeros(4, 24), aux[:, :3], aux[:, 3:7], anchor_pos, anchor_quat
+  def test_sim_goal_group_is_reference_origin_goal(self):
+    env = make_mock_command_env().unwrapped
+    command = env.command_manager.get_term.return_value
+    motion = command.motion
+    motion.root_pos_w = torch.randn(10, 3)
+    motion.root_quat_w = torch.nn.functional.normalize(torch.randn(10, 4), dim=-1)
+    command.time_steps = torch.tensor([0, 4, 9])
+    aux = torch.cat([torch.randn(3, 3), motion.root_quat_w[[7, 2, 5]]], dim=-1)
+    command.robot_anchor_quat_w = aux[:, 3:7]
+    terms = gencoord_env_cfg().observations["goal"].terms
+    sim_goal = torch.cat([term.func(env) for term in terms.values()], dim=-1)
+    goal = GenCoordRepresentation(29, torch.zeros(29)).compute_goal(
+      motion, command.time_steps, aux, "reference"
     )
-    assert wm_goal.shape[0] == 4
-    assert actor_goal.shape[0] == 4
-    # The actor sees the same goal minus the world-model-only rel_pos dims.
-    assert wm_goal.shape[1] - actor_goal.shape[1] == GOAL_REL_POS_DIM
+    torch.testing.assert_close(sim_goal, goal)
+    assert not terms["motion_anchor_pos_ref"].func(env)[:, :3].any()
 
   def test_env_update_goals_against_real_representation(self):
     """Drive the env -> rep call path with a REAL representation: a wrong
@@ -157,5 +150,5 @@ class TestRepresentationApiContract:
     env.aux_state = identity_aux(BATCH)
     env.motion_times = torch.zeros(BATCH, dtype=torch.long)
     env._update_goal()
-    assert torch.isfinite(env._wm_goal_obs).all()
+    assert torch.isfinite(env._critic_goal).all()
     assert torch.isfinite(env._task_goal_obs["motion"]).all()
