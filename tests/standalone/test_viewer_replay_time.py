@@ -57,7 +57,7 @@ def test_world_model_and_simulator_use_the_same_replay_command_frame():
       return torch.zeros(1, 1)
 
   motion = NS(time_steps=torch.tensor([0]), motion=object())
-  obs = {"full_state": torch.zeros(1, 13), "goal": torch.zeros(1, 2)}
+  obs = {"full_state": torch.zeros(1, 13), "actor": torch.zeros(1, 2)}
 
   def step(actions):
     motion.time_steps.add_(1)
@@ -88,7 +88,10 @@ def test_world_model_and_simulator_use_the_same_replay_command_frame():
     env=NS(
       get_observations=lambda: obs,
       step=step,
-      unwrapped=NS(command_manager=NS(get_term=lambda name: motion)),
+      unwrapped=NS(
+        command_manager=NS(get_term=lambda name: motion),
+        action_manager=NS(action=torch.zeros(1, 1)),
+      ),
     ),
     representation=Representation(),
     policy=actor,
@@ -107,7 +110,7 @@ def test_world_model_and_simulator_use_the_same_replay_command_frame():
     pause=lambda: None,
   )
 
-  # The normal initializer supplies this dimensional attribute on Dynamics.
+  # Match the production dynamics interface.
   class Dynamics:
     num_actions = 1
 

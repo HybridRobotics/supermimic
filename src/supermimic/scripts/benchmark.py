@@ -14,7 +14,6 @@ from mjlab.tasks.registry import load_env_cfg
 from mjlab.utils.torch import configure_torch_backends
 
 import supermimic.tasks  # noqa: F401
-from supermimic.representations import extract_actor_goal
 from supermimic.runners.run_config import check_representation_matches, load_runner_cfg
 from supermimic.runners.supermimic_runner import build_actor, build_world_model
 from supermimic.tasks.task_spec import build_actor_obs_td
@@ -111,10 +110,7 @@ def benchmark(cfg: BenchmarkConfig) -> None:
             sensor = representation.compute_actor_sensor(rep_state, obs["actor"])
             # Only the shape matters for timing; pad like training does at reset.
             history = sensor.unsqueeze(1).repeat(1, runner_cfg.history_length, 1)
-            actor_obs = build_actor_obs_td(
-              {"motion": extract_actor_goal(obs["goal"])}, history
-            )
-            actions = policy(actor_obs)
+            actions = policy(build_actor_obs_td({"motion": obs["goal"]}, history))
 
           obs, _, _, _ = env.step(actions)
 

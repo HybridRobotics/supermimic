@@ -28,8 +28,7 @@ class WorldModelEnv:
   """Differentiable world model env for motion tracking.
 
   Observations hold the sensor ``history`` (B, history_length, sensor_dim), the
-  privileged ``critic`` input and one ``goal_<name>`` per task. ``task_specs[0]``
-  is the motion task, whose goal is the actor half of the motion target.
+  privileged ``critic`` input and one ``goal_<name>`` per task.
   """
 
   def __init__(
@@ -41,7 +40,6 @@ class WorldModelEnv:
     history_length: int,
     termination_softness: float,
   ) -> None:
-    assert task_specs[0].name == "motion", "task_specs[0] must be the motion task"
     self.dynamics = dynamics
     self.representation = representation
     self.task_specs = task_specs
@@ -129,7 +127,7 @@ class WorldModelEnv:
     history = self._latest_sensor.unsqueeze(1)
     if self.history_length > 1:
       history = torch.cat([self._past_sensors, history], dim=1)
-    critic = torch.cat([self.rep_state, self._wm_goal_obs, self.sim_ctx], dim=-1)
+    critic = torch.cat([self.rep_state, self._critic_goal, self.sim_ctx], dim=-1)
     return build_actor_obs_td(self._task_goal_obs, history, critic)
 
   def _compute_term_prob(
@@ -166,14 +164,11 @@ class WorldModelEnv:
   def _update_goal(self) -> None:
     """Compute the reference body state at ``motion_times`` and rebuild goals."""
     self._ref_body_state = self.motion.body_state(self.motion_times)
-    self._wm_goal_obs, actor_goal = self.representation.compute_wm_goal(
-      self.motion, self.motion_times, self.aux_state
-    )
-    self._task_goal_obs = {"motion": actor_goal}
-    for ts in self.task_specs[1:]:
-      self._task_goal_obs[ts.name] = ts.extract_training_goal(
-        self.motion, self.motion_times, self.aux_state
-      )
+    args = (self.motion, self.motion_times, self.aux_state)
+    self._critic_goal = self.representation.compute_goal(*args, "robot")
+    self._task_goal_obs = {
+      ts.name: ts.extract_training_goal(*args) for ts in self.task_specs
+    }
 
   def _warmstart_past_sensors(self, batch: TensorDict) -> torch.Tensor:
     """Noise the sampled predecessor window; clamp-padded slots (before the
