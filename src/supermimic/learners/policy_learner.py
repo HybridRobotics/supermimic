@@ -19,42 +19,26 @@ from supermimic.learners.learner_utils import (
 
 
 @dataclass
-class BpttPolicyLearnerCfg:
+class PolicyLearnerCfg:
   lr: float = 2e-4
   num_batches: int = 1
   batch_size: int = 4096
   horizon: int = 32
-  gamma: float = 1.0
+  gamma: float = 0.99
   survival_masking: bool = True
   beta2: float = 0.95  # faster Adam EMA recovery after gradient spikes
   grad_clip_value: float = 0.1  # per-parameter gradient element clipping
 
 
-@dataclass
-class ActorCriticPolicyLearnerCfg(BpttPolicyLearnerCfg):
-  gamma: float = 0.99
-  lam: float = 0.95
-
-
-def gae_returns(
-  values: torch.Tensor,
-  last_value: torch.Tensor,
-  rewards: torch.Tensor,
-  dones: torch.Tensor,
-  gamma: float,
-  lam: float,
+def compute_returns(
+  last_value: torch.Tensor, rewards: torch.Tensor, dones: torch.Tensor, gamma: float
 ) -> torch.Tensor:
-  """GAE returns ``A_t + V(s_t)`` of a time-major rollout. A soft done ``p_t``
-  discounts the next state by ``(1 - p_t) * gamma``."""
-  returns = torch.empty_like(values)
-  advantage = 0.0
-  next_value = last_value
-  for t in reversed(range(values.shape[0])):
-    not_done = 1.0 - dones[t]
-    delta = rewards[t] + not_done * gamma * next_value - values[t]
-    advantage = delta + not_done * gamma * lam * advantage
-    returns[t] = advantage + values[t]
-    next_value = values[t]
+  """Return from every step of a time-major rollout."""
+  returns = torch.empty_like(rewards)
+  ret = last_value
+  for t in reversed(range(rewards.shape[0])):
+    ret = rewards[t] + (1.0 - dones[t]) * gamma * ret
+    returns[t] = ret
   return returns
 
 
@@ -65,7 +49,7 @@ class BpttPolicyLearner:
     self,
     policy: nn.Module,
     wm_env: WorldModelEnv,
-    cfg: BpttPolicyLearnerCfg,
+    cfg: PolicyLearnerCfg,
     device: str = "cpu",
   ):
     self.actor = policy
@@ -147,14 +131,14 @@ class BpttPolicyLearner:
 
 
 class ActorCriticPolicyLearner(BpttPolicyLearner):
-  """Actor-critic variant that adds a critic bootstrap and GAE critic update."""
+  """Actor-critic variant that adds a critic bootstrap and critic update."""
 
   def __init__(
     self,
     policy: nn.Module,
     critic: nn.Module,
     wm_env: WorldModelEnv,
-    cfg: ActorCriticPolicyLearnerCfg,
+    cfg: PolicyLearnerCfg,
     device: str = "cpu",
   ):
     super().__init__(policy, wm_env, cfg, device)
@@ -175,15 +159,12 @@ class ActorCriticPolicyLearner(BpttPolicyLearner):
   ) -> dict[str, torch.Tensor]:
     steps = torch.stack(rollout)
     with torch.no_grad():
-      values = self.critic(steps["critic"])
       last_value = self.critic(last_obs["critic"])
-    returns = gae_returns(
-      values,
+    returns = compute_returns(
       last_value,
       steps["reward"].unsqueeze(-1),
       steps["done"].unsqueeze(-1),
       self.cfg.gamma,
-      self.cfg.lam,
     ).clamp(max=self._v_max)
     obs, returns = steps["critic"].flatten(0, 1), returns.flatten(0, 1)
     perm = torch.randperm(len(returns) // 4 * 4, device=returns.device)

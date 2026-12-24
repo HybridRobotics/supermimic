@@ -5,19 +5,16 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Literal
+from typing import TYPE_CHECKING, Literal
 
 import torch
-import tyro
 import wandb
 from tensordict import TensorDict
 
 from supermimic.envs.world_model_env import WorldModelEnv, sample_start
 from supermimic.learners.policy_learner import (
   ActorCriticPolicyLearner,
-  ActorCriticPolicyLearnerCfg,
-  BpttPolicyLearner,
-  BpttPolicyLearnerCfg,
+  PolicyLearnerCfg,
 )
 from supermimic.learners.wm_learner import WorldModelLearner, WorldModelLearnerCfg
 from supermimic.models import Dynamics, MultiEncoderAE, build_mlp
@@ -40,11 +37,6 @@ from supermimic.utils.wandb_artifacts import download_model_dir, log_model_artif
 
 if TYPE_CHECKING:
   from mjlab.rl import RslRlVecEnvWrapper
-
-BpttCfg = Annotated[BpttPolicyLearnerCfg, tyro.conf.subcommand(name="bptt")]
-ActorCriticCfg = Annotated[
-  ActorCriticPolicyLearnerCfg, tyro.conf.subcommand(name="actor-critic")
-]
 
 
 @dataclass
@@ -76,7 +68,7 @@ class SuperMimicRunnerCfg:
     default_factory=lambda: {"motion": 1.0, "velocity": 0.0}
   )
   """Fractional slot allocation per task. Must sum to 1.0."""
-  policy: BpttCfg | ActorCriticCfg = field(default_factory=ActorCriticCfg)
+  policy: PolicyLearnerCfg = field(default_factory=PolicyLearnerCfg)
 
   sampling_mode: Literal["uniform", "adaptive", "start", "return"] = "return"
   """RSI reset distribution: 'return' (concentrate resets on the bins where the
@@ -445,8 +437,6 @@ class SuperMimicRunner:
       output_dim=1,
     ).to(self.device)
 
-    policy_cfg = self.cfg.policy
-
     self.wm_env = WorldModelEnv(
       dynamics=self._dynamics,
       representation=self._representation,
@@ -461,14 +451,9 @@ class SuperMimicRunner:
 
     self._configure_reset_sampling()
 
-    if isinstance(policy_cfg, ActorCriticPolicyLearnerCfg):
-      self.policy_learner = ActorCriticPolicyLearner(
-        actor, critic, self.wm_env, policy_cfg, device=self.device
-      )
-    else:
-      self.policy_learner = BpttPolicyLearner(
-        actor, self.wm_env, policy_cfg, device=self.device
-      )
+    self.policy_learner = ActorCriticPolicyLearner(
+      actor, critic, self.wm_env, self.cfg.policy, device=self.device
+    )
 
   def _build_sim_obs_td(
     self,

@@ -5,10 +5,9 @@ from tensordict import TensorDict
 
 from supermimic.learners.policy_learner import (
   ActorCriticPolicyLearner,
-  ActorCriticPolicyLearnerCfg,
   BpttPolicyLearner,
-  BpttPolicyLearnerCfg,
-  gae_returns,
+  PolicyLearnerCfg,
+  compute_returns,
 )
 
 NUM_ENVS = 2
@@ -68,7 +67,7 @@ def test_survival_masking_counts_current_transition_reward_before_done():
   learner = BpttPolicyLearner(
     _DummyActor(),
     _TwoStepEnv(),
-    BpttPolicyLearnerCfg(horizon=2, gamma=1.0, survival_masking=True),
+    PolicyLearnerCfg(horizon=2, gamma=1.0, survival_masking=True),
   )
 
   stats = learner.update([TensorDict({}, batch_size=[NUM_ENVS])])
@@ -82,7 +81,7 @@ def test_actor_critic_bootstraps_the_surviving_last_state():
     _DummyActor(),
     _ConstantCritic(1.0),
     _TwoStepEnv(),
-    ActorCriticPolicyLearnerCfg(horizon=2, gamma=0.99, survival_masking=True),
+    PolicyLearnerCfg(horizon=2, gamma=0.99, survival_masking=True),
   )
 
   stats = learner.update([TensorDict({}, batch_size=[NUM_ENVS])])
@@ -93,14 +92,12 @@ def test_actor_critic_bootstraps_the_surviving_last_state():
   assert torch.isfinite(stats["Policy/value_function"])
 
 
-def test_gae_returns_discount_by_soft_done():
-  returns = gae_returns(
-    values=torch.zeros(2, 1),
-    last_value=torch.zeros(1),
+def test_returns_discount_by_soft_done():
+  returns = compute_returns(
+    last_value=torch.ones(1),
     rewards=torch.ones(2, 1),
     dones=torch.tensor([[0.5], [0.0]]),
     gamma=0.99,
-    lam=1.0,
   )
 
-  assert torch.allclose(returns, torch.tensor([[1.495], [1.0]]))
+  assert torch.allclose(returns, torch.tensor([[1.98505], [1.99]]))
