@@ -401,11 +401,14 @@ class GenCoordRepresentation(StateRepresentation):
     self.full_state_dim = 13 + 2 * num_joints
     self.rep_state_dim = rep_state_dim_from_num_joints(num_joints)
     self.prediction_dim = 6 + num_joints  # [Δv_b(3), Δw_b(3), Δvj(N)]
-    self._default_joint_pos = default_joint_pos
+    self.register_buffer("_default_joint_pos", default_joint_pos, persistent=False)
     self.fk: ForwardKinematics  # set by bind
+    self._encoder_bias: tuple[slice, SimContext] | None = None
 
   def bind(self, env: ManagerBasedRlEnv, sim_context: SimContext) -> None:
     self.fk = env.command_manager.get_term("motion").motion.fk
+    columns = sim_context.find("encoder_bias")
+    self._encoder_bias = None if columns is None else (columns, sim_context)
 
   def represent(self, full_state: torch.Tensor) -> torch.Tensor:
     flat = full_state.reshape(-1, self.full_state_dim)
@@ -516,10 +519,13 @@ class GenCoordRepresentation(StateRepresentation):
     last_action: torch.Tensor,
     sim_ctx: torch.Tensor,
   ) -> torch.Tensor:
-    del sim_ctx
     _, g_b, _, w_b, _, _ = decompose_rep_state(rep_state)
     qj, vj = joint_state.chunk(2, dim=-1)
-    return torch.cat([g_b, w_b, qj - self._default_joint_pos, vj, last_action], dim=-1)
+    joint_pos_rel = qj - self._default_joint_pos
+    if self._encoder_bias is not None:
+      columns, sim_context = self._encoder_bias
+      joint_pos_rel = joint_pos_rel + sim_context.denormalize(sim_ctx, columns)
+    return torch.cat([g_b, w_b, joint_pos_rel, vj, last_action], dim=-1)
 
 
 class MaxCoordRepresentation(StateRepresentation):
