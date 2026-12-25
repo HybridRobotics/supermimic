@@ -134,7 +134,7 @@ class SuperMimicViewerMixin:
       return ts.extract_training_goal(motion_cmd.motion, motion_times, aux_state)
     if self._replay_mode.get(self.current_task, False):
       t = (
-        motion_cmd.time_steps[0]
+        motion_times[0]
         .long()
         .clamp(max=self._replay_goal_tables[self.current_task].shape[0] - 1)
       )
